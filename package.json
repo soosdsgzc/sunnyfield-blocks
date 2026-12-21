@@ -1,0 +1,18 @@
+{
+  "name": "sunnyfield-blocks",
+  "version": "1.4.0",
+  "description": "晴野方块：电脑版单文件离线建造游戏",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/sunnyfield.test.js tests/upgrade.test.js tests/continent.test.js tests/p2.test.js tests/p3.test.js tests/p35.test.js tests/p4.test.js tests/save-fix.test.js tests/p9.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}

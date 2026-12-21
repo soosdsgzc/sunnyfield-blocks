@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; media-src blob: data:; connect-src 'none'"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%2383bd55%27/%3E%3Cpath d=%27M16 5L20 12L27 16L20 20L16 27L12 20L5 16L12 12Z%27 fill=%27%23fff4d7%27/%3E%3C/svg%3E"
+    />
+    <title>{{COPY:HTML_001}}</title>
+    <style>
+      /*__STYLE__*/
+    </style>
+  </head>
+  <body class="timber">
+    <canvas id="world" tabindex="-1" aria-label="晴野方块的三维世界"></canvas>
+    <div id="vignette"></div>
+    <div id="hurt-tint" aria-hidden="true"></div>
+    <div id="water-tint" class="water-tint" hidden></div>
+    <main id="menu" class="menu">
+      <div class="menu-panel">
+        <div class="brand">
+          <span class="brand-mark">✦</span><span>{{COPY:HTML_002}}</span>
+        </div>
+        <div class="sun-badge" aria-hidden="true">☀</div>
+        <h1><span>{{COPY:HTML_004}}</span><span>{{COPY:HTML_005}}</span></h1>
+        <p class="tagline">{{COPY:HTML_006}}{{COPY:HTML_007}}</p>
+        <div class="menu-actions">
+          <button id="continue" class="btn primary" hidden>
+            {{COPY:HTML_008}}</button
+          ><button id="new-world" class="btn primary">{{COPY:HTML_009}}</button>
+        </div>
+        <div id="rescue-list" hidden></div>
+        <div id="world-list" class="world-list"></div>
+        <div class="menu-tools">
+          <button id="import-menu" class="btn small ghost">
+            {{COPY:HTML_010}}</button
+          ><button id="help-menu" class="btn small ghost">
+            {{COPY:HTML_011}}
+          </button>
+        </div>
+        <div class="menu-footer">{{COPY:HTML_012}}</div>
+      </div>
+      <div class="scenery-caption">{{COPY:HTML_014}}</div>
+    </main>
+    <div id="loading" class="loading">
+      <span class="brand-mark">✦</span>
+      <h2 id="loading-title">{{COPY:HTML_015}}</h2>
+      <div class="loading-track"><i id="loading-progress"></i></div>
+      <span id="loading-text" class="muted">{{COPY:HTML_016}}</span>
+    </div>
+    <div id="hud" hidden><div id="celebrate" hidden></div><div id="trial-feedback" hidden></div><div id="boss-bar" hidden></div>
+      <div id="wayfinder" hidden><i>↑</i><span></span></div><div id="region-banner" role="status" hidden></div>
+      <div id="navigation" class="navigation">
+        <span id="nav-arrow" class="nav-arrow">↑</span>
+        <div>
+          <strong id="nav-label"></strong><span id="nav-distance"></span
+          ><small id="nav-hint"></small>
+        </div>
+      </div>
+
+      <div class="topbar">
+        <div class="hud-brand">
+          <span class="brand-mark">✦</span>
+          <div>
+            <strong id="world-name">{{COPY:HTML_017}}</strong
+            ><small id="save-status">{{COPY:HTML_018}}</small>
+          </div>
+        </div>
+        <div class="time-label">
+          <span id="sun-px"></span><span class="time-dot" hidden id="time-dot"></span
+          ><span id="clock-label">{{COPY:HTML_019}}</span
+          ><span id="mode-label">{{COPY:HTML_020}}</span
+          ><span id="flight-hint" hidden>{{COPY:FLIGHT_TOGGLE}}<b>{{COPY:HTML_030}}</b>{{COPY:FLIGHT_LABEL}}</span><span id="descend-hint" hidden><b data-action-key="sneak">C</b>{{COPY:DESCEND_LABEL}}</span><span id="view-label">{{COPY:HTML_021}}</span
+          ><span id="biome-label"></span><span id="dir-px"></span><span id="map-heading"></span>
+        </div>
+      </div>
+      <div class="guide" id="guide">
+        <button id="guide-close" aria-label="隐藏提示">×</button>
+        <div class="guide-label" id="guide-label">{{COPY:HTML_022}}</div>
+        <strong id="guide-title">{{COPY:HTML_023}}</strong>
+        <p id="guide-text">{{COPY:HTML_024}}</p>
+      </div>
+      <div class="crosshair" id="crosshair"></div>
+      <div id="quest-hud" class="quest-hud">
+        <button
+          id="quest-toggle"
+          class="quest-toggle"
+          aria-label="折叠任务"
+          aria-expanded="true"
+        >
+          −
+        </button>
+        <button id="open-journal" class="quest-open">
+          <span class="quest-kicker">{{COPY:HTML_025}}</span
+          ><strong id="quest-title"></strong><i id="power-px"></i><span id="quest-count"></span
+          ><span class="quest-track"><i id="quest-fill"></i></span
+          ><span id="quest-hint"></span>
+        </button>
+      </div>
+      <div id="mine-meter" hidden><i></i></div>
+      <div class="target-label" id="target-label" hidden>
+        <small id="target-kind"></small><strong id="target-name"></strong>
+        <div id="target-health" hidden>
+          <i id="target-health-fill"></i><b id="target-health-value"></b>
+        </div>
+        <span id="target-help"></span>
+      </div>
+
+      <div id="bottom">
+        <div id="vitals" class="vitals" hidden>
+          <div class="vital">
+            <span><i id="heart-px"></i> 生命 <b id="health-value">20 / 20</b></span>
+            <div><i id="health-fill"></i></div>
+          </div>
+          <div class="vital hunger">
+            <span><i id="food-px"></i> 饱食 <b id="hunger-value">20 / 20</b></span>
+            <div><i id="hunger-fill"></i></div>
+          </div>
+          <div class="vital air" id="air-vital" hidden>
+            <span>{{COPY:HTML_028}}<b id="air-value">12 / 12</b></span>
+            <div><i id="air-fill"></i></div>
+          </div>
+        </div>
+        <div id="equipment-hud" hidden></div>
+        <div id="selected-name"></div>
+        <div id="hotbar" class="hotbar"></div>
+        <div class="key-hint">
+          <kbd data-action-key="inventory">E</kbd>{{COPY:HTML_029}}<kbd>{{COPY:HTML_030}}</kbd>{{COPY:HTML_031}}<kbd data-action-key="view">V</kbd>{{COPY:HTML_033}}<span id="journal-hint"><kbd data-action-key="journal">J</kbd>{{COPY:HTML_034}}</span><kbd data-action-key="pause">Esc</kbd>{{COPY:HTML_035}}　更多 <kbd data-action-key="help">?</kbd>
+        </div>
+      </div>
+    </div>
+    <div id="overlay" class="overlay" hidden>
+      <section id="new-panel" class="window new-window" hidden>
+        <header class="window-head"><h2>我的小冒险家</h2><button class="close" id="cancel-new">返回</button></header>
+        <div class="tailor">
+          <aside class="diorama"><strong id="outfit-name"></strong><canvas id="avatar-preview" aria-label="拖动旋转角色"></canvas>
+          <div class="turn"><button class="tile" id="avatar-left" aria-label="左转">↶</button>拖动转一转<button class="tile" id="avatar-right" aria-label="右转">↷</button></div>
+          <button class="btn" id="roll-look"></button></aside>
+          <div class="wardrobe">
+          <div id="look-choices">
+            <label class="line"><b>① 名字</b><input id="new-name" maxlength="24" placeholder="小栗子"></label>
+            <div class="line"><b>② 样子</b><span>肤色</span><div id="skin-options"></div></div>
+            <div class="line"><b>发型</b><div id="hairStyle"></div></div>
+            <div class="line"><b>发色</b><div id="hairColor"></div></div>
+            <div class="line"><b>③ 衣服</b><div id="outfit-options"></div></div>
+            <div class="line"><b>④ 伙伴</b><div id="partner"></div></div>
+          </div>
+          <div id="world-choices" hidden>
+          <label class="line">世界种子<input id="new-seed" maxlength="20" value="240812"></label>
+          <h3>选一个家乡</h3><div id="map-options" class="map-options"></div><p id="map-description"></p>
+          <p id="mode-description">{{COPY:HTML_056}}</p></div>
+          <div class="line world-line"><button id="scene-settings" class="tile">世界设置　›</button>            <div class="mode-choice">
+              <button data-mode="survival" class="active">
+                <strong>{{COPY:HTML_047}}</strong
+                ><span>{{COPY:HTML_048}}<br />{{COPY:HTML_049}}</span></button
+              ><button data-mode="peaceful">
+                <strong>{{COPY:HTML_050}}</strong
+                ><span>{{COPY:HTML_051}}<br />{{COPY:HTML_052}}</span></button
+              ><button data-mode="creative">
+                <strong>{{COPY:HTML_053}}</strong
+                ><span>{{COPY:HTML_054}}<br />{{COPY:HTML_055}}</span>
+              </button>
+            </div>
+</div>
+          <div id="new-adventure-row"><span>想打 Boss 就选温柔</span><input type="hidden" id="new-adventure" value="off"><div><button class="tile active" data-level-choice="off">关闭</button><button class="tile" data-level-choice="gentle">温柔</button><button class="tile" data-level-choice="normal">普通</button></div></div>
+          <button id="create-world" class="btn primary wide">开始冒险　▶</button>
+        </div></div>
+      </section>
+      <section id="field-panel" class="window" hidden>
+      <header class="window-head"><h2>{{COPY:FIELD_TITLE}}</h2><button id="field-back" class="btn small">{{COPY:FIELD_BACK}}</button></header>
+      <div class="field-inner">
+      <p>{{COPY:FIELD_HINT}}</p>
+      <div id="field-list"></div>
+      <div class="trail-notes"><p>{{COPY:FIELD_CRAFT}}</p><p>{{COPY:FIELD_NOTES}}</p></div>
+      </div>
+      </section>
+      <section id="pause-panel" class="window" hidden>
+        <header class="window-head">
+          <h2>{{COPY:HTML_058}}</h2>
+          <span class="pill">{{COPY:HTML_059}}</span>
+        </header>
+        <div class="pause-body">
+          <div class="pause-nav">
+            <button id="resume" class="btn primary">{{COPY:HTML_060}}</button
+            ><button id="go-home" class="btn">{{COPY:HTML_061}}</button
+            ><label class="setting mode-setting"
+              >{{COPY:HTML_062}}<select id="play-mode">
+                <option value="survival">{{COPY:HTML_063}}</option>
+                <option value="peaceful">{{COPY:HTML_064}}</option>
+                <option value="creative">{{COPY:HTML_065}}</option>
+              </select></label
+            ><label class="setting mode-setting" id="difficulty-row">冒险<select id="difficulty"><option value="off">关闭</option><option value="gentle">温柔</option><option value="normal">普通</option></select></label><button id="journal-pause" class="btn">{{COPY:HTML_066}}</button
+            ><div class="guide-buttons"><button id="plans-open" class="btn">建造图　B</button><button id="pets-open" class="btn">动物图鉴　P</button><button id="story-open" class="btn">星潮奇遇　Shift+H</button><button id="atlas-open" class="btn">旅行地图　G</button><button id="album-open" class="btn">星糖探险社　K</button><button id="town-open" class="btn" hidden>小镇生活</button><button id="field-open" class="btn" hidden>{{COPY:FIELD_OPEN}}</button></div><button id="save-now" class="btn">{{COPY:HTML_067}}</button
+            ><button id="export-world" class="btn">{{COPY:HTML_068}}</button
+            ><button id="help-pause" class="btn ghost">{{COPY:HTML_069}}</button
+            ><button id="to-menu" class="btn ghost">{{COPY:HTML_070}}</button>
+            <p class="muted" id="cave-hint" hidden></p>
+            <p class="muted" id="pause-save-note">
+              {{COPY:HTML_071}}<br />{{COPY:HTML_072}}
+            </p>
+          </div>
+          <div class="settings">
+            <h3>{{COPY:HTML_073}}</h3>
+            <label class="setting"
+              ><span>{{COPY:HTML_074}}</span
+              ><select id="view-setting">
+                <option value="first">{{COPY:HTML_075}}</option>
+                <option value="back">{{COPY:HTML_076}}</option>
+                <option value="front">{{COPY:HTML_077}}</option>
+              </select></label
+            ><label class="setting"
+              >{{COPY:HTML_078}}<select id="quality">
+                <option value="low">{{COPY:HTML_079}}</option>
+                <option value="medium" selected>{{COPY:HTML_080}}</option>
+                <option value="high">{{COPY:HTML_081}}</option>
+              </select></label
+            ><label class="setting"
+              >总音量<output id="volume-value">100%</output><input id="volume" type="range" min="0" max="100" value="100"/></label><label class="setting">环境音<output id="ambient-value">50%</output><input id="ambient" type="range" min="0" max="100" value="50"/></label><label class="setting">{{COPY:HTML_082}}<output id="sfx-value">65%</output
+              ><input
+                id="sfx"
+                type="range"
+                min="0"
+                max="100"
+                value="65" /></label
+            ><label class="setting"
+              >{{COPY:HTML_083}}<output id="music-value">28%</output
+              ><input
+                id="music"
+                type="range"
+                min="0"
+                max="100"
+                value="28" /></label
+            ><label class="setting"
+              >{{COPY:HTML_084}}<output id="sensitivity-value">50</output
+              ><input
+                id="sensitivity"
+                type="range"
+                min="10"
+                max="100"
+                value="50" /></label
+            ><label class="setting"
+              >{{COPY:HTML_085}}<output id="fov-value">72°</output
+              ><input
+                id="fov"
+                type="range"
+                min="60"
+                max="90"
+                value="72" /></label
+            ><label class="setting"
+              >自动跨上一格<input id="autoStep" type="checkbox" checked /></label><label class="setting">动态天气与环境细节<input id="weather" type="checkbox" checked /></label><label class="setting">{{COPY:HTML_086}}<input
+                id="bob"
+                type="checkbox"
+                checked /></label
+            ><label class="setting"
+              >{{COPY:HTML_087}}<input
+                id="guide-enabled"
+                type="checkbox"
+                checked /></label
+            ><label class="setting"
+              >{{COPY:HTML_088}}<input
+                id="original-keys"
+                type="checkbox" /></label
+            ><label class="setting"
+              >{{COPY:HTML_089}}<input id="muted" type="checkbox"
+            /></label>
+          </div>
+        </div>
+      </section>
+      <section id="inventory-panel" class="window" hidden>
+        <header class="window-head">
+          <h2 id="inventory-title">{{COPY:HTML_090}}</h2>
+          <button id="tidy" hidden class="btn small">整理箱子</button><button id="close-inventory" class="close">{{COPY:HTML_091}}</button>
+        </header>
+        <div class="inv-layout">
+          <div class="inv-main">
+            <div id="station" class="station"></div>
+            <div class="equipment-bar">
+              <div id="equipment-slots"></div>
+              <div class="equipment-caption">
+                <strong>{{COPY:HTML_092}}</strong
+                ><span id="equipment-stats"></span
+                ><small>{{COPY:HTML_093}}</small>
+              </div>
+            </div>
+            <div class="inv-title pack-tools"><span>{{COPY:HTML_094}}</span>
+            <input id="find-pack" maxlength="16" type="search" placeholder="找物品或配方" aria-label="搜索背包和配方" autocomplete="off" />
+            <output id="pack-count" aria-live="polite"></output>
+            <button id="pack-sort" type="button" class="btn small">整理背包</button></div>
+            <div id="backpack-grid" class="slots-grid"></div>
+            <div class="inv-title">{{COPY:HTML_095}}</div>
+            <div id="inventory-hotbar" class="slots-grid"></div>
+            <p class="inventory-note">{{COPY:HTML_096}}</p>
+          </div>
+          <aside class="recipes" id="recipes"></aside>
+        </div>
+      </section>
+      <section id="plans-panel" class="window" hidden></section><section id="pets-panel" class="window" hidden></section><section id="album-panel" class="window" hidden></section><section id="story-panel" class="window" hidden></section><section id="atlas-panel" class="window" hidden></section><section id="town-panel" class="window" hidden></section>
+      <section id="journal-panel" class="window" hidden>
+        <header class="window-head">
+          <div>
+            <div class="eyebrow">{{COPY:HTML_097}}</div>
+            <h2>{{COPY:HTML_098}}<small id="journal-total"></small></h2>
+          </div>
+          <button class="btn small" id="flip-book" hidden>冒险手记</button><button id="close-journal" class="close">{{COPY:HTML_099}}</button>
+        </header>
+        <div id="campaign-book" hidden></div><div class="journal-layout">
+          <nav id="quest-list" class="quest-list"></nav>
+          <article id="quest-detail" class="quest-detail"></article>
+        </div>
+      </section>
+      <section
+        id="discovery-panel"
+        class="window narrow discovery-window"
+        hidden
+      >
+        <div class="discovery-stars">✦ · ✧ · ✦</div>
+        <div class="eyebrow">{{COPY:HTML_100}}</div>
+        <h2>{{COPY:HTML_101}}</h2>
+        <p>{{COPY:HTML_102}}<br />{{COPY:HTML_103}}</p>
+        <div class="discovery-gifts">
+          <span>{{COPY:HTML_104}}<small>{{COPY:HTML_105}}</small></span
+          ><span>{{COPY:HTML_106}}<small>{{COPY:HTML_107}}</small></span>
+        </div>
+        <p class="muted">{{COPY:HTML_108}}<br />{{COPY:HTML_109}}</p>
+        <button id="close-discovery" class="btn primary wide">
+          {{COPY:HTML_110}}
+        </button>
+      </section>
+      <section id="rest-panel" class="window narrow rest-window" hidden>
+        <div class="rest-mark">☀</div>
+        <div class="eyebrow">{{COPY:HTML_111}}</div>
+        <h2>{{COPY:HTML_112}}</h2>
+        <p id="rest-reason"></p>
+        <p class="muted">{{COPY:HTML_113}}<br /><span id="rest-note">{{COPY:HTML_114}}</span></p>
+        <button id="rest-home" class="btn primary wide">
+          {{COPY:HTML_115}}
+        </button>
+      </section>
+      <section id="help-panel" class="window narrow" hidden>
+        <div class="eyebrow">{{COPY:HTML_116}}</div>
+        <h2>{{COPY:HTML_117}}</h2>
+        <p class="muted">{{COPY:HTML_118}}</p>
+        <div class="about-controls">
+          <span><b data-action-key="atlas">G</b> 地图与路标</span>
+          <span><b data-action-key="plans">B</b> 建造图</span>
+          <span><b data-action-key="pets">P</b> 伙伴图鉴</span>
+          <span><b data-action-key="album">K</b> 成就和藏宝图</span><span><b data-action-key="home">H</b> 回家</span><span><b data-action-key="story">Shift+H</b> 星潮奇遇</span>
+          <span><b data-action-key="move">W A S D</b>{{COPY:HTML_119}}</span
+          ><span><b>{{COPY:HTML_120}}</b>{{COPY:HTML_121}}</span
+          ><span><b>{{COPY:HTML_122}}</b>{{COPY:HTML_123}}</span
+          ><span><b data-action-key="sprint">Shift</b>{{COPY:HTML_124}}</span
+          ><span><b data-action-key="sneak">C</b>{{COPY:HTML_125}}</span
+          ><span><b data-action-key="inventory">E</b>{{COPY:HTML_126}}</span
+          ><span><b>{{COPY:HTML_127}}</b>{{COPY:HTML_128}}</span
+          ><span><b data-action-key="block">R</b>{{COPY:HTML_129}}</span
+          ><span><b data-action-key="view">V / F5</b>{{COPY:HTML_130}}</span
+          ><span data-adventure-help
+            ><b data-action-key="journal">J / Tab</b>{{COPY:HTML_131}}</span
+          ><span data-adventure-help
+            ><b data-action-key="eat">F</b>{{COPY:HTML_132}}</span
+          ><span><b>{{COPY:HTML_133}}</b>{{COPY:HTML_134}}</span
+          ><span><b>{{COPY:HTML_135}}</b>{{COPY:HTML_136}}</span
+          ><span
+            ><b
+              ><span data-action-key="mute">M</span> /
+              <span data-action-key="pause">Esc</span></b
+            >{{COPY:HTML_137}}</span
+          >
+        </div>
+        <p class="muted">
+          {{COPY:HTML_138}}<br />{{COPY:HTML_139}}<br />{{COPY:HTML_140}}<br />{{COPY:HTML_141}}<br /><span
+            data-adventure-help
+            >{{COPY:HTML_142}}<br />{{COPY:HTML_143}}<br /></span
+          >{{COPY:HTML_144}}<span data-adventure-help>{{COPY:NAV_HELP}}</span
+          ><br />{{COPY:HTML_145}}<br />{{COPY:HTML_146}}<br />{{COPY:HTML_147}}
+        </p>
+        <details class="workshop-guide"><summary>旅行、伙伴和建造 · G / P / B</summary><p>G 打开地图，点地图插旗，也可以请它送你往家的方向走。P 打开图鉴，喂小马两次，再靠近它按 P 骑马。B 预览小屋，确认后才会建造。</p></details>
+<details class="workshop-guide"><summary>快速铺路、取样和整理背包</summary><p>{{COPY:BAG_HELP}}</p></details>
+<details class="workshop-guide"><summary>机关和矿车怎么玩？</summary><p>把拉杆、按钮或踏板放在门旁。远一点时，在同一高度把星光导线一格格连到门边，最多 24 格。按住 C 可以在开关旁放东西。</p><p>推推方盒朝你放置的方向推一块木板或拼图木块，每次重新开电推一次。前面要留空。</p><p>在庄稼旁放丰收小屋，旁边紧挨一个自己放的空箱子，打开拉杆。它会在 5 × 5 范围内收获你种熟的作物，并补种新苗。</p><p>手拿糖栗矿车右键点暖木轨。W 前进，S 倒车，A 或 D 选岔路，C 下车。旧矿道也有轨道哦。</p></details>
+<button id="close-help" class="btn primary wide">
+          {{COPY:HTML_148}}
+        </button>
+      </section>
+    </div>
+    <div id="cursor-item" class="cursor-item" hidden></div>
+    <div id="slot-tip" role="tooltip" hidden></div>
+    <div id="toast" class="toast" role="status"></div>
+    <div id="sleep" class="sleep">{{COPY:HTML_149}}</div>
+    <pre id="debug" hidden></pre>
+    <input id="import-file" type="file" hidden />
+    <section id="fatal" hidden>
+      <div>
+        <h2>{{COPY:HTML_150}}</h2>
+        <p id="fatal-message"></p>
+        <button class="btn" onclick="location.reload()">
+          {{COPY:HTML_151}}
+        </button>
+      </div>
+    </section>
+    <script>
+      /*__GAME__*/
+    </script>
+  </body>
+</html>
