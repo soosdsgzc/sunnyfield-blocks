@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="492" height="32" viewBox="0 0 492 32" font-family="system-ui, -apple-system, sans-serif">
+<rect x="0" width="107.8" height="32" rx="7" fill="#23714B"/><text x="53.9" y="21.4" font-size="15" fill="#fff" text-anchor="middle" font-weight="600">Three.js</text>
+<rect x="115.8" width="126" height="32" rx="7" fill="#324159"/><text x="178.8" y="21.4" font-size="15" fill="#fff" text-anchor="middle" font-weight="600">Web Worker</text>
+<rect x="249.8" width="116.89999999999999" height="32" rx="7" fill="#455873"/><text x="308.25" y="21.4" font-size="15" fill="#fff" text-anchor="middle" font-weight="600">IndexedDB</text>
+<rect x="374.7" width="116.89999999999999" height="32" rx="7" fill="#23714B"/><text x="433.15" y="21.4" font-size="15" fill="#fff" text-anchor="middle" font-weight="600">137 tests</text>
+</svg>
