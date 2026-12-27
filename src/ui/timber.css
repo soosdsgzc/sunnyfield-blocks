@@ -195,16 +195,8 @@ body.timber:not(#gallery) {
 .timber
   :is(
     .window,
-    .quest-hud,
-    .guide,
-    .time-label,
-    .hud-brand,
-    .hotbar,
-    .vitals,
     .toast > div,
-    .navigation,
     .menu-panel,
-    #selected-name,
     .dialog
   ) {
   background: var(--sign);
@@ -223,7 +215,6 @@ body.timber:not(#gallery) {
     .station,
     .about-controls,
     .workshop-guide,
-    .quest-open,
     .menu-tools,
     .trip-head
   ) {
@@ -235,7 +226,7 @@ body.timber:not(#gallery) {
   font-size: var(--title);
   font-weight: 900;
 }
-.timber :is(.slot-count, .vital b, #quest-count, #clock-label) {
+.timber .slot-count {
   font-size: var(--num);
   font-weight: 850;
 }
@@ -247,8 +238,6 @@ body.timber:not(#gallery) {
     .setting select,
     .mode-choice button,
     .equipment-cell button,
-    .quest-toggle,
-    .guide button,
     .field input,
     .search,
     .journal-item,
@@ -275,20 +264,7 @@ body.timber:not(#gallery) {
   background: #dcf1b1;
   border-color: var(--fir);
 }
-.timber .hotbar {
-  gap: 8px;
-  padding: 9px 12px;
-}
-.timber .key-hint {
-  background: #372716b8;
-  padding: 4px 10px;
-  border-radius: 8px;
-  color: var(--white);
-  font-weight: 750;
-}
-.timber .hotbar .slot.selected {
-  transform: scale(1.1);
-}
+
 .timber .slot-count {
   color: var(--milk);
   text-shadow:
@@ -297,56 +273,7 @@ body.timber:not(#gallery) {
     1px 0 var(--bark),
     0 -1px var(--bark);
 }
-.timber .vital span > i {
-  background: none;
-  width: 24px;
-  display: inline-block;
-  height: auto;
-}
-#mode-label,
-#view-label,
-.timber .hud-brand {
-  display: none;
-}
-.timber .topbar {
-  justify-content: flex-end;
-}
-.timber :is(#flight-hint, #descend-hint) {
-  position: absolute;
-  top: 0;
-  left: 0;
-  background: var(--sand);
-  border-radius: 10px;
-  padding: 6px 12px;
-  border: 2px solid var(--bark);
-}
-.timber .guide {
-  top: 118px;
-}
-.timber .time-label #biome-label {
-  font-size: var(--body);
-}
-.timber .time-label {
-  gap: 7px;
-  max-width: 42vw;
-  padding: 6px 12px;
-}
-.timber #biome-label {
-  color: var(--fir);
-}
-.timber #map-heading {
-  display: inline-block;
-  font-size: var(--body);
-}
-.timber #quest-title {
-  display: block;
-  margin-bottom: 5px;
-}
-.timber #quest-count {
-  display: inline-block;
-  margin: 0 4px;
-  color: var(--oak);
-}
+
 .timber .quest-track {
   display: inline-block;
   vertical-align: middle;
@@ -355,15 +282,7 @@ body.timber:not(#gallery) {
   background: var(--bark);
   height: 12px;
 }
-.timber #quest-fill {
-  background: var(--leaf);
-}
-.timber .quest-hud.collapsed :is(#power-px, #quest-count, .quest-track) {
-  display: none;
-}
-.timber #quest-hint {
-  display: block;
-}
+
 .timber #new-panel {
   width: min(1100px, 96vw);
   max-width: none;
@@ -547,20 +466,7 @@ body.timber:not(#gallery) {
 .wardrobe #partner button {
   padding-inline: 9px;
 }
-#air-fill {
-  background: radial-gradient(
-      circle at center,
-      #96eaf2 30%,
-      var(--white) 36% 50%,
-      transparent 56%
-    )
-    left/12px 12px repeat-x;
-}
-.vital.air > div {
-  height: 12px;
-  background: var(--teal);
-  width: 144px;
-}
+
 .water-tint {
   background: radial-gradient(ellipse at 50% 30%, #62c9e331, #2d80bd94);
   overflow: hidden;
@@ -668,13 +574,7 @@ body.timber:not(#gallery) {
 .timber .window :is(.btn, .tile, .close):not(.warn) {
   border: 2px solid var(--bark);
 }
-.timber .quest-hud,
-.timber .guide,
-.timber .navigation,
-.timber .hotbar,
-.timber .time-label {
-  background: linear-gradient(#fff8e7ee, #ffebc5e8);
-}
+
 .timber
   .window
   :is(.quest-list, .journal-layout, .inv-layout, .about-controls) {
@@ -766,38 +666,7 @@ body.timber:not(#gallery) {
   max-height: 97vh;
   overflow: auto;
 }
-#wayfinder {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  top: 14px;
-  border: 3px solid #5e3b21;
-  background: #ffefc9ed;
-  color: #49331b;
-  border-radius: 14px;
-  box-shadow:
-    inset 0 2px #fffce8,
-    0 3px #613c2844;
-  padding: 3px 14px;
-  font-size: 18px;
-  font-weight: 850;
-  white-space: nowrap;
-}
-#wayfinder i {
-  display: inline-block;
-  text-align: center;
-  width: 26px;
-  margin-right: 5px;
-  font: 950 24px/26px sans-serif;
-  color: #ad450d;
-}
-#hud:has(#navigation:not([hidden])) #wayfinder {
-  top: 103px;
-}
-#hud:has(#region-banner:not([hidden])) #wayfinder,
-#hud:has(#boss-bar:not([hidden])) #wayfinder {
-  display: none;
-}
+
 #pin-icons,
 .trail-actions {
   display: flex;
@@ -828,11 +697,7 @@ body.timber:not(#gallery) {
   flex: auto;
   padding: 7px 5px;
 }
-@media (max-width: 1050px) {
-  #hud:has(#navigation:not([hidden])) #wayfinder {
-    top: 186px;
-  }
-}
+
 #plans-panel {
   max-height: 92vh;
   overflow: auto;
@@ -1008,26 +873,7 @@ body.timber:not(#gallery) {
 .push-grid .stone {
   background: #bca589;
 }
-#celebrate {
-  position: absolute;
-  pointer-events: none;
-  right: 28px;
-  top: 32%;
-  font-weight: 900;
-  color: #513219;
-  border: 4px solid #85462b;
-  border-radius: 17px;
-  background: #ffdf7c;
-  padding: 9px 17px;
-  box-shadow:
-    inset 0 3px #ffface,
-    0 8px #703e2844;
-  animation: awardIn 2s both;
-}
-#celebrate canvas {
-  vertical-align: middle;
-  margin-right: 12px;
-}
+
 @keyframes awardIn {
   0% {
     opacity: 0;
@@ -1111,10 +957,7 @@ body.timber:not(#gallery) {
   margin: 0 4px;
 }
 
-.timber #bottom > .toast {
-  bottom: calc(100% + 16px);
-  max-width: min(80vw, 620px);
-}
+
 .timber #toast > div[data-hint="mode"] {
   animation: mode-intro 2.8s ease both;
 }

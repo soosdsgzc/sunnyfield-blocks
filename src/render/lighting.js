@@ -1,6 +1,6 @@
 import * as THREE from "three";
 export function initializeLighting() {
-  this.hemi = new THREE.HemisphereLight("#b8dff8", "#746e52", 1.17);
+  this.hemi = new THREE.HemisphereLight("#9fd4ff", "#867554", 1.17);
   this.scene.add(this.hemi);
   this.sun = new THREE.DirectionalLight("#fff1cd", 2.6);
   this.sun.castShadow = true;
@@ -15,7 +15,7 @@ export function initializeLighting() {
   });
   this.sun.shadow.normalBias = 0.045;
   this.sun.shadow.bias = -0.00012;
-  this.sun.shadow.radius = 3.35;
+  this.sun.shadow.radius = 2.45;
   this.scene.add(this.sun, this.sun.target);
   this.torchLights = Array.from({ length: 4 }, () => {
     const l = new THREE.PointLight("#ffc071", 0, 14, 1.65);

@@ -70,6 +70,7 @@ export function character(ui) {
   for (const [id, k] of [
     ["heart-px", "heart"],
     ["food-px", "bread"],
+    ["air-px", "air"],
     ["power-px", "power"],
     ["sun-px", "sun"],
     ["dir-px", "compass"],

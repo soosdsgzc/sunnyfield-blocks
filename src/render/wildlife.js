@@ -1,56 +1,24 @@
 import { drawStory } from "./story.js";
 import { pony } from "./pony.js";
-import { companion } from "./companions.js";
+import { companion, farm } from "./companions.js";
 import { byKind } from "../data/expedition.js";
-import { AdventureVisuals } from "./adventure-visuals.js";
-import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { raycast } from "../game/physics.js";
-import { makeAvatar } from "./avatar.js";
-import { OUTFITS, SKIN_TONES, normalizeAppearance } from "../game/tasks.js";
-import { cameraPose } from "./camera-rig.js";
-import { BLOCKS, ITEMS, PALETTE, hash, EYE, boxes } from "../data/index.js";
-import { makeAtlas, atlasMaterial, patchAtlas, iconFactory } from "./atlas.js";
-
+import { ITEMS } from "../data/index.js";
 export const wildlifeMethods = {
   animateAnimals(animals, world, t, clock = t) {
-    let index = 0;
-    const emit = (a, x, y, z, sx, sy, sz, color) => {
-      if (index >= 512) return;
-      if (a.growAt > 0) {
-        const scale = 0.62;
-        x *= scale;
-        y *= scale;
-        z *= scale;
-        sx *= scale;
-        sy *= scale;
-        sz *= scale;
-        if (color === "#fff4d7")
-          color = a.kind === "duck" ? "#ffda57" : "#ffe3bf";
-      }
-      if (a.sleeping) {
-        y *= 0.63;
-        sy *= 0.7;
-        if (color === "#354a4b") {
-          sx *= 1.6;
-          sy = 0.025;
-        }
-      }
-      const cs = Math.cos(a.yaw),
-        sn = Math.sin(a.yaw);
-      this.dummy.position.set(
-        a.x + x * cs + z * sn,
-        a.y + y,
-        a.z - x * sn + z * cs,
+    const emit = (a, x, y, z, w, h, d, c) =>
+      this.sculpt.part(
+        a,
+        a.kind === "cart" ? "box" : "sphere",
+        "matte",
+        x,
+        y,
+        z,
+        w,
+        h,
+        d,
+        c,
       );
-      this.dummy.rotation.set(0, a.yaw, 0);
-      this.dummy.scale.set(sx, sy, sz);
-      this.dummy.updateMatrix();
-      this.animalMesh.setMatrixAt(index, this.dummy.matrix);
-      this.animalMesh.setColorAt(index, this.tempColor.set(color));
-      index++;
-    };
-    drawStory(this.storyGame, emit);
+    drawStory(this.storyGame, this.sculpt, this.contacts);
     for (const a of animals) {
       if (!world.loaded(a.x | 0, a.z | 0)) continue;
       if (a.kind === "cart") {
@@ -64,8 +32,9 @@ export const wildlifeMethods = {
         }
         continue;
       }
-      const bob = Math.sin(t * 7 + a.phase) * 0.025 * (a.moving ? 1 : 0),
-        sheep = a.kind === "sheep";
+      const sheep = a.kind === "sheep";
+      if (Math.hypot(a.x - this.contacts.p.x, a.z - this.contacts.p.z) > 54)
+        continue;
       if (a.patAt > clock)
         emit(
           a,
@@ -128,11 +97,13 @@ export const wildlifeMethods = {
           );
       }
       if (a.kind === "pony") {
-        pony(a, t, emit);
+        pony(a, t, this.sculpt);
+        this.contacts.add(a, 1.45);
         continue;
       }
       if (byKind[a.kind]) {
-        companion(a, byKind[a.kind], t, emit);
+        const lift = companion(a, byKind[a.kind], t, this.sculpt);
+        this.contacts.add({ ...a, y: a.y + lift }, a.growAt > 0 ? 0.56 : 0.9);
         continue;
       }
       if (a.readyUntil > clock) {
@@ -154,44 +125,9 @@ export const wildlifeMethods = {
         );
         emit(a, 0, 1.02, 0, 0.23, 0.08, 0.2, "#f9b04a");
       }
-      if (sheep) {
-        emit(
-          a,
-          0,
-          0.68 + bob,
-          0,
-          0.75,
-          a.shorn ? 0.48 : 0.67,
-          1.05,
-          a.shorn ? "#d8c6a0" : "#fff4d7",
-        );
-        emit(a, 0, 0.85, -0.57, 0.42, 0.42, 0.42, "#d4b68c");
-        emit(a, -0.13, 0.9, -0.79, 0.06, 0.07, 0.04, "#354a4b");
-        emit(a, 0.13, 0.9, -0.79, 0.06, 0.07, 0.04, "#354a4b");
-        for (let s = 0; s < 4; s++)
-          emit(
-            a,
-            (s % 2 ? 1 : -1) * 0.24,
-            0.22 + Math.sin(t * 8 + s * 2) * (a.moving ? 0.035 : 0),
-            (s < 2 ? -1 : 1) * 0.34,
-            0.13,
-            0.44,
-            0.14,
-            "#a98559",
-          );
-      } else {
-        emit(a, 0, 0.33 + bob, 0, 0.5, 0.45, 0.65, "#fff4d7");
-        emit(a, 0, 0.6, -0.28, 0.32, 0.32, 0.32, "#fff4d7");
-        emit(a, 0, 0.53, -0.49, 0.25, 0.09, 0.17, "#f2b849");
-        emit(a, -0.105, 0.63, -0.45, 0.04, 0.05, 0.03, "#354a4b");
-        emit(a, 0.105, 0.63, -0.45, 0.04, 0.05, 0.03, "#354a4b");
-        for (let s = -1; s <= 1; s += 2)
-          emit(a, s * 0.15, 0.055, 0, 0.12, 0.1, 0.25, "#e1a857");
-      }
+      farm(a, t, this.sculpt);
+      this.contacts.add(a, (a.growAt > 0 ? 0.62 : 1) * (sheep ? 1 : 0.85));
     }
-    this.animalMesh.count = index;
-    this.animalMesh.instanceMatrix.needsUpdate = true;
-    if (index) this.animalMesh.instanceColor.needsUpdate = true;
   },
   renderDrops(drops, t) {
     let n = 0;
@@ -205,6 +141,7 @@ export const wildlifeMethods = {
       this.dummy.rotation.set(0.15, t * 0.8, 0.1);
       this.dummy.scale.set(1, 1, 1);
       this.dummy.updateMatrix();
+      this.contacts.add(this.dummy.position, 0.42);
       this.dropMesh.setMatrixAt(n, this.dummy.matrix);
       this.dropMesh.setColorAt(
         n,

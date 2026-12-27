@@ -1,3 +1,4 @@
+import { veneer } from "./village-finish.js";
 import * as THREE from "three";
 import { CHUNK, HEIGHT } from "../data/constants.js";
 import { meshChunk } from "../world/mesher.js";
@@ -77,6 +78,7 @@ export class EditPreview {
         chunk.tints,
       ),
       meshes = [];
+    veneer(this.visuals, result, key);
     for (let layer = 0; layer < 3; layer++) {
       const a = result.layers[layer];
       if (!a.idx.length) continue;

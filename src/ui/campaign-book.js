@@ -104,9 +104,10 @@ export function adventureHUD(g, input) {
       hit: "✦ −" + signal.value,
     }[signal.kind];
   }
-  if (!on(g)) {
+  const active = on(g);
+  $("quest-hud").classList.toggle("adventure", active);
+  if (!active) {
     bar.hidden = true;
-    $("quest-hint").style.color = "";
     return;
   }
   const c = g.campaign,
@@ -203,11 +204,7 @@ export function adventureHUD(g, input) {
             : "去" + trials[i].region;
   $("quest-count").textContent = "战力 " + power(g);
   $("quest-fill").style.width = (c.xp / 1740) * 100 + "%";
-  $("quest-hint").style.color = "#a03932";
+  // Health already has its own gauge and must not appear again under the quest.
   $("quest-hint").textContent =
-    "♥".repeat(Math.ceil(g.vitals.health / 2)) +
-    "　" +
-    level(g) +
-    " 级" +
-    (c.ward ? " · 盾 " + Math.ceil(c.ward) + "秒" : "");
+    level(g) + " 级" + (c.ward ? " · 盾 " + Math.ceil(c.ward) + "秒" : "");
 }

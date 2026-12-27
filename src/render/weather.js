@@ -37,11 +37,13 @@ function create(scene) {
   const mat = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    vertexShader: `attribute float kind;varying float k;void main(){k=kind;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;float size=k<.5?155.:k<1.5?55.:k<2.5?52.:k<3.5?135.:k<4.5?115.:75.;gl_PointSize=clamp(size/max(.8,-p.z),2.,52.);}`,
-    fragmentShader: `varying float k;void main(){vec2 uv=gl_PointCoord-.5;float r=length(uv);vec4 c;
+    uniforms: { uDpr: { value: 1 }, uTime: { value: 0 } },
+    vertexShader: `uniform float uDpr,uTime;attribute float kind;varying float k,pulse;void main(){k=kind;
+    pulse=.5+.5*sin(uTime*2.9+float(gl_VertexID)*2.39996);vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;float size=k<.5?155.:k<1.5?55.:k<2.5?52.:k<3.5?135.:k<4.5?115.:75.;if(k==2.)size*=1.12+.49*pulse;gl_PointSize=uDpr*clamp(size/max(.8,-p.z),2.,52.);}`,
+    fragmentShader: `varying float k,pulse;void main(){vec2 uv=gl_PointCoord-.5;float r=length(uv);vec4 c;
  if(k<.5){if(abs(uv.x-.13*uv.y)>.043)discard;c=vec4(.75,.9,1.,.6);}
  else if(k<1.5){if(r>.45)discard;c=vec4(1.,1.,1.,.95);}
- else if(k<2.5){if(r>.5)discard;c=vec4(1.,.986,.41,1.-smoothstep(.16,.48,r));}
+ else if(k<2.5){if(r>.5)discard;c=vec4(vec3(1.48,1.08,.24)*(.84+.65*pulse),(.59+.41*pulse)*(1.-smoothstep(.11,.5,r)));}
  else if(k<3.5){if(length(vec2(abs(uv.x)-.218,uv.y+.085*sin(uv.x*4.)))>.216)discard;c=vec4(1.,.61,.16,.96);}
  else if(k<4.5){if(abs(uv.x+uv.y)>.24||r>.42)discard;c=vec4(.96,.68,.19,.84);}
  else if(k>6.5){if(r>.47)discard;c=vec4(.79,.99,1.,.06+.43*smoothstep(.31,.45,r)+.55*(1.-smoothstep(.02,.115,length(uv+vec2(.13,.22)))));}
@@ -111,6 +113,9 @@ export function weather(v, g, dt, menu, enabled) {
     area = g.biome?.id,
     t = g.elapsed,
     low = v.quality === "low";
+  const { uDpr, uTime } = w.points.material.uniforms;
+  uDpr.value = v.renderer.getPixelRatio();
+  uTime.value = t;
   const mountain = area === "mountain" && p.y >= 98,
     cave = area === "cave",
     off = menu || !enabled || v.dipped;

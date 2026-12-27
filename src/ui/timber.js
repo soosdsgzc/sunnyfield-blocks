@@ -8,6 +8,15 @@ const art = {
     "0012100",
     "0001000",
   ],
+  air: [
+    "0011100",
+    "0132210",
+    "1323221",
+    "1322221",
+    "1222221",
+    "0122210",
+    "0011100",
+  ],
   bread: [
     "0001110",
     "0012321",
@@ -94,6 +103,7 @@ export function icon(k) {
   const color =
     {
       heart: "berry",
+      air: "sky",
       paw: "wood",
       block: "leaf",
       gem: "sky",

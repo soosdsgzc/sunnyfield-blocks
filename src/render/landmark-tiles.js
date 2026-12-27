@@ -25,7 +25,19 @@ export function decorateTile(id, rect, base) {
         rect("#ffffff30", a, b, 1, 6);
       }
   }
-  if (id === 96 || id === 100 || (id >= 101 && id <= 105)) {
+  if (id === 96) {
+    rect("#583920", 0, 0, 16, 16);
+    rect("#885029", 1, 1, 14, 14);
+    rect("#694022", 2, 2, 12, 12);
+    rect("#e69832", 3, 2, 10, 12);
+    rect("#ffce65", 4, 3, 8, 10);
+    rect("#ffecb4", 5, 4, 6, 7);
+    for (const x of [2, 12]) rect("#693b1b", x, 1, 2, 14);
+    for (const y of [2, 13]) rect("#9a5a21", 1, y, 14, 1);
+    rect("#fff0bd", 6, 5, 3, 5);
+    return;
+  }
+  if (id === 100 || (id >= 101 && id <= 105)) {
     const c = {
       96: "#ffbc39",
       100: "#b989ff",

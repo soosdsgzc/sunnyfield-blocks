@@ -4,6 +4,56 @@ export const QUALITY = Object.freeze({
   high: { radius: 8, fogNear: 56, fogFar: 128, shadow: true },
 });
 
+// Render budgets are independent of streaming. Changing a visual setting
+// must not invalidate terrain chunks, interaction range, or world saves.
+export const TOY = Object.freeze({
+  low: {
+    dpr: 1,
+    env: 0,
+    tilt: 0,
+    clouds: [7, 5],
+    aniso: 1,
+    relief: 0,
+    grass: 0,
+    radius: 0,
+    density: 0,
+    segments: [8, 6],
+    contacts: 1,
+    shadow: 0,
+    bloom: 0,
+  },
+  medium: {
+    dpr: 1.5,
+    env: 0.55,
+    tilt: 1.35,
+    clouds: [10, 8],
+    aniso: 2,
+    relief: 22,
+    grass: 260,
+    radius: 14,
+    density: 0.3,
+    segments: [12, 8],
+    contacts: 48,
+    shadow: 1536,
+    bloom: 2,
+  },
+  high: {
+    dpr: 2,
+    env: 0.68,
+    tilt: 2.1,
+    clouds: [10, 8],
+    aniso: 4,
+    relief: 32,
+    grass: 450,
+    radius: 16,
+    density: 0.48,
+    segments: [14, 10],
+    contacts: 96,
+    shadow: 2048,
+    bloom: 3,
+  },
+});
+
 /** Sustained slow rendering, not a single loading/compilation spike, triggers one downgrade. */
 export class QualityMonitor {
   constructor() {

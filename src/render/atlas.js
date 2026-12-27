@@ -11,7 +11,7 @@ export function makeAtlas() {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 256;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   const tiles = [];
   for (let id = 0; id < 128; id++) {
     const t = document.createElement("canvas");
@@ -121,7 +121,17 @@ export function makeAtlas() {
     if ([11, 12, 26, 30, 32, 48].includes(id)) {
       rect(id === 12 ? "#ead5a0" : "#d49a54", 0, 0, 16, 16);
       for (let y = 0; y < 16; y += 4) {
-        rect("#ab7b4a", 0, y, 16, 1);
+        rect("#b58156", 0, y, 16, 1);
+        for (let i = 0; i < 5; i++) {
+          const x = Math.floor(hash(y, i + 89, 82) * 15);
+          rect(
+            i % 2 ? "#9850232d" : "#fff1b738",
+            x,
+            y + 2 + (i % 2),
+            2 + (i % 3),
+            1,
+          );
+        }
         rect("#e4b778", 1, y + 1, 13, 1);
         rect("#b98751", ((y / 4) % 2) * 8, y, 1, 4);
       }
@@ -418,8 +428,17 @@ export function makeAtlas() {
       ctx.drawImage(t, sx, sy, 1, 1, ox + dx, oy + dy, 8, 8);
     tiles.push(t);
   }
+  return {
+    canvas,
+    tiles,
+    texture: chain(canvas, true),
+    relief: chain(reliefAtlas(canvas), false),
+    range: { value: 20 },
+  };
+}
+function chain(canvas, color) {
   const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
+  if (color) texture.colorSpace = THREE.SRGBColorSpace;
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.NearestMipmapLinearFilter;
   // Author the mip chain tile-by-tile: no neighboring colors bleed into leaves or glass.
@@ -444,12 +463,12 @@ export function makeAtlas() {
         cell,
         cell,
       );
-    softenDistantHoles(m, cell, level);
+    if (color) softenDistantHoles(m, cell, level);
     texture.mipmaps.push(mip);
   }
   texture.generateMipmaps = false; // The complete, isolated chain above is uploaded as-is.
   texture.needsUpdate = true;
-  return { canvas, tiles, texture };
+  return texture;
 }
 export function iconFactory(atlas) {
   const cache = new Map();
@@ -633,4 +652,57 @@ export function iconFactory(atlas) {
     cache.set(id, url);
     return url;
   };
+}
+
+// Read once. Clamp Sobel neighbours inside the source tile, then extend each
+// edge normal into its gutter. Never sample the adjacent block at a seam.
+function reliefAtlas(canvas) {
+  // Atlas indices differ from block IDs (e.g. the wild shrub uses 67).
+  // Transparent panes, water, leaves, grasses and sprouts stay flat by default.
+  const strength = new Float32Array(128);
+  for (const id of [
+    3, 4, 8, 15, 16, 17, 19, 20, 21, 31, 82, 84, 85, 86, 87, 88, 94, 95, 97, 99,
+    106, 116, 117, 120, 121, 122,
+  ])
+    strength[id] = 1;
+  for (const id of [
+    9, 10, 11, 12, 26, 27, 30, 32, 46, 47, 48, 52, 75, 76, 98, 123, 125, 127,
+  ])
+    strength[id] = 0.85;
+  for (const id of [1, 2, 5, 6, 7, 40, 45, 64, 90]) strength[id] = 0.35;
+  const normal = canvas.cloneNode(),
+    ctx = normal.getContext("2d"),
+    im = ctx.createImageData(512, 256);
+  const src = canvas
+    .getContext("2d", { willReadFrequently: true })
+    .getImageData(0, 0, 512, 256).data;
+  const clamp = (n) => Math.max(0, Math.min(15, n));
+  strength.forEach((gain, id) => {
+    const offset = (id % 16) * 32 + Math.floor(id / 16) * 32 * 512;
+    function H(x, y) {
+      const i = (offset + 8 + clamp(x) + (8 + clamp(y)) * 512) * 4;
+      return (src[i] * 0.21 + src[i + 1] * 0.72 + src[i + 2] * 0.07) / 255;
+    }
+    for (let j = 0; j < 32; j++)
+      for (let i = 0; i < 32; i++) {
+        const x = clamp(i - 8),
+          y = clamp(j - 8),
+          k = 4 * (offset + j * 512 + i);
+        let u = 0,
+          v = 0;
+        if (gain)
+          for (let r = -1; r <= 1; r++) {
+            const w = (r === 0 ? 2 : 1) * gain * 0.58;
+            u += w * (H(x - 1, y + r) - H(x + 1, y + r));
+            v += w * (H(x + r, y + 1) - H(x + r, y - 1));
+          }
+        const a = 127 / Math.hypot(u, v, 1);
+        im.data[k] = 128 + a * u;
+        im.data[k + 1] = 128 + a * v;
+        im.data[k + 2] = 128 + a;
+        im.data[k + 3] = 255;
+      }
+  });
+  ctx.putImageData(im, 0, 0);
+  return normal;
 }

@@ -1,160 +1,223 @@
-import { weave } from "./weave.js";
+import { wardrobeLight } from "./skylight.js";
+import { SculptPool } from "./sculpt-pool.js";
 import { HAIR } from "../data/appearance.js";
 import { TRAIL } from "../data/expedition.js";
 import { companion } from "./companions.js";
 import { ITEMS } from "../data/index.js";
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { OUTFITS, SKIN_TONES, normalizeAppearance } from "../game/tasks.js";
-const cube = new RoundedBoxGeometry(1, 1, 1, 1, 0.045);
 export function makeAvatar(appearance) {
   const a = normalizeAppearance(appearance),
     outfit = { ...OUTFITS.find((o) => o.id === a.outfit) },
-    root = new THREE.Group(),
-    materials = new Map();
+    root = new THREE.Group();
   if (HAIR[a.hairColor]) outfit.hair = HAIR[a.hairColor];
-  const mat = (color) => {
-    if (!materials.has(color))
-      materials.set(
-        color,
-        new THREE.MeshStandardMaterial({
-          color,
-          roughness: 0.82,
-          map: weave(color === SKIN_TONES[a.skin] ? 0.055 : 0.135),
-          metalness: 0,
-        }),
-      );
-    return materials.get(color);
-  };
-  const part = (parent, x, y, z, sx, sy, sz, color) => {
-    const m = new THREE.Mesh(cube, mat(color));
+  const part = (
+    parent,
+    x,
+    y,
+    z,
+    w,
+    h,
+    d,
+    color,
+    shape = "sphere",
+    tier = "matte",
+    rz = 0,
+    rx = 0,
+  ) => {
+    const m = new THREE.Object3D();
     m.position.set(x, y, z);
-    m.scale.set(sx, sy, sz);
-    m.castShadow = m.receiveShadow = true;
+    m.scale.set(w, h, d);
+    m.rotation.set(rx, 0, rz, "YXZ");
+    m.userData = { shape, tier, color };
     parent.add(m);
     return m;
   };
   const skin = SKIN_TONES[a.skin],
-    ink = "#354a4b",
-    boot = "#806044";
-  const torso = new THREE.Group();
-  torso.position.y = 0.84;
-  root.add(torso);
-  part(torso, 0, 0.08, 0, 0.43, 0.64, 0.27, outfit.shirt);
-  part(torso, 0, 0.34, -0.145, 0.23, 0.07, 0.035, outfit.trim);
-  part(torso, 0, -0.18, -0.15, 0.43, 0.065, 0.035, outfit.trim);
-  part(torso, -0.1, 0.08, -0.15, 0.1, 0.14, 0.035, outfit.trim);
-  part(torso, 0, 0.06, 0.21, 0.32, 0.39, 0.2, outfit.pack);
-  part(torso, 0, 0.1, 0.325, 0.17, 0.08, 0.04, outfit.trim);
-  const head = new THREE.Group();
-  head.position.set(0, 1.5, 0);
-  root.add(head);
-  part(head, 0, 0, 0, 0.45, 0.45, 0.42, skin);
-  part(head, 0, 0.2, 0.015, 0.47, 0.1, 0.45, outfit.hair);
-  part(head, 0, 0.02, 0.2, 0.46, 0.32, 0.07, outfit.hair);
-  part(head, -0.18, 0.13, -0.21, 0.1, 0.12, 0.04, outfit.hair);
-  part(head, -0.12, 0.02, -0.217, 0.055, 0.065, 0.014, ink);
-  part(head, 0.12, 0.02, -0.217, 0.055, 0.065, 0.014, ink);
-  part(head, -0.105, 0.035, -0.227, 0.016, 0.018, 0.009, "#fff4d7");
-  part(head, 0.135, 0.035, -0.227, 0.016, 0.018, 0.009, "#fff4d7");
-  part(head, 0, -0.105, -0.221, 0.09, 0.022, 0.015, "#a66b4b");
-  part(head, -0.238, -0.02, 0, 0.035, 0.11, 0.09, skin);
-  part(head, 0.238, -0.02, 0, 0.035, 0.11, 0.09, skin);
-  const hat = new THREE.Group();
+    ink = "#29243a",
+    boot = "#753b27",
+    eyes = [];
+  const torso = new THREE.Group(),
+    head = new THREE.Group(),
+    hat = new THREE.Group();
+  root.add(torso, head);
   head.add(hat);
-  if (a.outfit === "sun") {
-    part(hat, 0, 0.225, 0, 0.64, 0.045, 0.59, outfit.hat);
-    part(hat, 0, 0.29, 0.01, 0.4, 0.12, 0.36, outfit.hat);
-    part(hat, 0, 0.25, -0.19, 0.41, 0.04, 0.03, outfit.shirt);
-  } else if (a.outfit === "ocean") {
-    part(hat, 0, 0.21, 0, 0.47, 0.055, 0.45, outfit.hat);
-    part(hat, 0, 0.12, -0.232, 0.37, 0.09, 0.035, outfit.trim);
-    part(hat, -0.1, 0.12, -0.257, 0.12, 0.065, 0.025, "#49bfd0");
-    part(hat, 0.1, 0.12, -0.257, 0.12, 0.065, 0.025, "#49bfd0");
-  } else {
-    part(hat, 0, 0.26, 0.015, 0.49, 0.12, 0.45, outfit.hat);
-    part(hat, 0, 0.205, -0.27, 0.49, 0.045, 0.2, outfit.hat);
-    part(hat, 0, 0.27, -0.22, 0.07, 0.06, 0.015, outfit.trim);
+  head.position.y = 1.444;
+  const body = (...args) => part(torso, ...args),
+    face = (...args) => part(head, ...args),
+    cap = (...args) => part(hat, ...args);
+  body(0, 0.082, 0, 0.475, 0.667, 0.342, outfit.shirt, "capsule");
+  body(0, -0.146, 0, 0.46, 0.089, 0.336, outfit.trim, "cylinder");
+  body(0, 0.316, 0, 0.49, 0.38, 0.42, outfit.trim, "torus", "matte", 0, 1.57);
+  body(0, 0.046, 0.211, 0.377, 0.414, 0.201, outfit.pack, "box");
+  body(0, 0.151, 0.307, 0.392, 0.142, 0.056, outfit.hat, "box");
+  body(0, 0.073, 0.342, 0.076, 0.099, 0.036, "#ffce48", "box", "gloss");
+  face(0, 0, 0, 0.51, 0.484, 0.477, skin, "sphere", "skin");
+  face(0, 0.072, 0.062, 0.544, 0.451, 0.46, outfit.hair);
+  face(0, -0.046, -0.237, 0.045, 0.038, 0.047, skin, "sphere", "skin");
+  face(0, -0.113, -0.211, 0.073, 0.026, 0.021, "#944637", "sphere", "skin");
+  const style = a.hairStyle || 0;
+  for (let i = -2; i <= 2; i++) {
+    const h = [0.102, 0.157 - 0.035 * i, 0.112 + 0.075 * (Math.abs(i) % 2)][
+      style
+    ];
+    face(
+      i * 0.083,
+      0.173 - h * 0.29,
+      -0.212 + i * i * 0.019,
+      0.104,
+      h,
+      0.099,
+      outfit.hair,
+      "capsule",
+      "matte",
+      style === 1 ? -0.64 : 0.22 * i,
+    );
   }
-  if (a.hairStyle !== undefined) {
-    hat.visible = false;
-    const spikes = [
-      [0.06, 0.06, 0.06, 0.06, 0.06],
-      [0.17, 0.13, 0.1, 0.07, 0.05],
-      [0.12, 0.06, 0.14, 0.06, 0.12],
-    ][a.hairStyle];
-    spikes.forEach((h, i) => {
-      part(
-        head,
-        (i - 2) * 0.092,
-        0.213 - h * 0.5,
-        -0.21,
-        0.093,
-        h,
-        0.065,
-        outfit.hair,
+  for (const s of [-1, 1]) {
+    face(0.241 * s, -0.013, 0, 0.081, 0.101, 0.088, skin, "sphere", "skin");
+    face(
+      0.222 * s,
+      0.081,
+      -0.066,
+      0.082,
+      0.202,
+      0.177,
+      outfit.hair,
+      "capsule",
+      "matte",
+      s * 0.218,
+    );
+    face(
+      0.145 * s,
+      -0.07,
+      -0.187,
+      0.079,
+      0.044,
+      0.032,
+      "#ff907d",
+      "sphere",
+      "skin",
+    );
+    const eye = new THREE.Group();
+    eyes.push(eye);
+    head.add(eye);
+    eye.position.set(s * 0.1, -0.006, -0.218);
+    part(eye, 0, 0, 0, 0.064, 0.085, 0.039, ink, "sphere", "gloss");
+    part(
+      eye,
+      -0.01,
+      0.016,
+      -0.017,
+      0.022,
+      0.025,
+      0.011,
+      "#fffef0",
+      "sphere",
+      "skin",
+    );
+    body(0.149 * s, 0.113, -0.125, 0.049, 0.428, 0.053, outfit.pack, "capsule");
+    body(
+      0.149 * s,
+      0.007,
+      -0.155,
+      0.063,
+      0.054,
+      0.028,
+      "#ffe77e",
+      "box",
+      "gloss",
+    );
+  }
+  const sun = a.outfit === "sun",
+    ocean = a.outfit === "ocean";
+  cap(0, 0.247, 0.018, 0.588, 0.219, 0.565, outfit.hat, "dome");
+  cap(0, 0.183, 0, 0.581, 0.068, 0.566, outfit.shirt, "cylinder");
+  if (sun) {
+    cap(0, 0.151, 0, 0.797, 0.036, 0.736, outfit.hat, "skirt");
+    cap(
+      -0.198,
+      0.207,
+      -0.212,
+      0.142,
+      0.151,
+      0.043,
+      "#fff8d3",
+      "leaf",
+      "matte",
+      -0.58,
+    );
+  } else if (ocean) {
+    for (const s of [-1, 1]) {
+      cap(
+        0.113 * s,
+        0.157,
+        -0.242,
+        0.198,
+        0.139,
+        0.081,
+        "#efa636",
+        "torus",
+        "gloss",
       );
-      if (a.hairStyle === 2)
-        part(
-          head,
-          (i - 2) * 0.092,
-          0.26 + (i % 2) * 0.05,
-          0,
-          0.113,
-          0.12,
-          0.43,
-          outfit.hair,
-        );
-    });
-    for (const s of [-1, 1])
-      part(head, s * 0.23, 0.12, 0, 0.038, 0.16, 0.34, outfit.hair);
+      cap(
+        0.113 * s,
+        0.157,
+        -0.24,
+        0.153,
+        0.107,
+        0.051,
+        "#5ccce5",
+        "sphere",
+        "gloss",
+      );
+    }
+  } else {
+    cap(0, 0.172, -0.229, 0.528, 0.052, 0.32, outfit.hat);
+    cap(
+      0,
+      0.262,
+      -0.241,
+      0.086,
+      0.104,
+      0.052,
+      outfit.trim,
+      "leaf",
+      "skin",
+      0.46,
+    );
   }
   const arms = [],
     legs = [];
-  for (const side of [-1, 1]) {
-    const arm = new THREE.Group();
-    arm.position.set(side * 0.32, 1.17, 0);
-    root.add(arm);
-    part(arm, 0, -0.13, 0, 0.18, 0.29, 0.24, outfit.shirt);
-    part(arm, 0, -0.34, -0.005, 0.16, 0.23, 0.21, skin);
-    part(arm, 0, -0.465, -0.012, 0.17, 0.09, 0.22, skin);
+  for (const s of [-1, 1]) {
+    const arm = new THREE.Group(),
+      leg = new THREE.Group();
     arms.push(arm);
-    const leg = new THREE.Group();
-    leg.position.set(side * 0.115, 0.55, 0);
-    root.add(leg);
-    part(leg, 0, -0.21, 0, 0.19, 0.42, 0.235, ink);
-    part(leg, 0, -0.48, -0.035, 0.21, 0.14, 0.3, boot);
     legs.push(leg);
-  }
-  // Small tailored details catch the light while retaining a block-built silhouette.
-  part(head, 0, -0.04, -0.235, 0.065, 0.06, 0.04, skin);
-  for (const side of [-1, 1]) {
-    part(head, side * 0.13, 0.09, -0.229, 0.075, 0.019, 0.012, outfit.hair);
-    part(head, side * 0.155, -0.065, -0.22, 0.065, 0.034, 0.012, "#e7a184");
-    part(torso, side * 0.15, 0.12, -0.155, 0.045, 0.43, 0.035, outfit.pack);
-    part(torso, side * 0.15, -0.05, -0.18, 0.058, 0.045, 0.02, outfit.trim);
-    part(torso, side * 0.09, 0.25, 0.32, 0.035, 0.1, 0.035, outfit.trim);
+    arm.position.set(s * 0.281, 1.153, 0);
+    leg.position.set(s * 0.117, 0.582, 0);
+    root.add(arm, leg);
+    part(arm, 0, -0.119, 0, 0.202, 0.362, 0.238, outfit.shirt, "capsule");
+    part(arm, 0, -0.242, 0, 0.201, 0.063, 0.224, outfit.trim, "cylinder");
+    part(arm, 0, -0.334, 0, 0.166, 0.27, 0.193, skin, "capsule", "skin");
+    part(arm, 0, -0.452, -0.02, 0.183, 0.182, 0.201, skin, "sphere", "skin");
+    part(leg, 0, -0.152, 0, 0.214, 0.53, 0.252, "#34455b", "capsule");
+    part(leg, 0, -0.406, 0, 0.217, 0.226, 0.249, boot, "cylinder");
+    part(leg, 0, -0.474, -0.043, 0.224, 0.199, 0.335, boot, "sphere", "skin");
     part(
-      legs[side === -1 ? 0 : 1],
+      leg,
       0,
-      -0.54,
-      -0.035,
-      0.215,
-      0.03,
-      0.305,
-      "#c5a47a",
-    );
-    part(
-      arms[side === -1 ? 0 : 1],
-      0,
-      -0.26,
-      0,
-      0.185,
-      0.04,
-      0.245,
-      outfit.trim,
+      -0.535,
+      -0.043,
+      0.221,
+      0.079,
+      0.326,
+      "#c68c57",
+      "sphere",
+      "skin",
     );
   }
+  let blinkAt = 3.5 + Math.random() * 2;
   let lastTime = 0,
     bodyYaw,
     paceWeight = 0,
@@ -184,51 +247,106 @@ export function makeAvatar(appearance) {
     if (eq.head) {
       const c = ITEMS[eq.head.id].color,
         g = group(head);
-      part(g, 0, 0.24, 0, 0.55, 0.17, 0.52, c);
-      for (const side of [-1, 1])
-        part(g, side * 0.25, 0.06, 0.03, 0.075, 0.3, 0.43, c);
-      part(g, 0, 0.15, -0.265, 0.54, 0.075, 0.04, "#fff4d7");
+      part(g, 0, 0.221, 0, 0.628, 0.267, 0.618, c, "dome", "gloss");
+      part(g, 0, 0.116, 0, 0.624, 0.063, 0.613, "#fff1ab", "cylinder", "gloss");
+      for (const s of [-1, 1])
+        part(
+          g,
+          s * 0.258,
+          0.017,
+          0.021,
+          0.115,
+          0.276,
+          0.237,
+          c,
+          "capsule",
+          "gloss",
+        );
     }
     if (eq.body) {
       const c = ITEMS[eq.body.id].color,
         g = group(torso);
-      part(g, 0, 0.08, -0.175, 0.47, 0.55, 0.09, c);
-      part(g, 0, 0.12, -0.23, 0.12, 0.12, 0.03, "#f2b849");
-      for (const side of [-1, 1])
-        part(g, side * 0.28, 0.3, 0, 0.18, 0.16, 0.34, c);
+      part(g, 0, 0.09, -0.094, 0.518, 0.526, 0.236, c, "capsule", "gloss");
+      part(
+        g,
+        0,
+        0.16,
+        -0.22,
+        0.116,
+        0.152,
+        0.073,
+        "#ffcf49",
+        "crystal",
+        "gloss",
+      );
+      for (const s of [-1, 1])
+        part(
+          group(arms[s < 0 ? 0 : 1]),
+          0,
+          -0.01,
+          0,
+          0.278,
+          0.185,
+          0.35,
+          c,
+          "dome",
+          "gloss",
+        );
     }
-    if (eq.feet) {
-      const c = ITEMS[eq.feet.id].color;
-      for (const leg of legs) {
-        const g = group(leg);
-        part(g, 0, -0.43, -0.045, 0.24, 0.25, 0.33, c);
-        part(g, 0, -0.54, -0.05, 0.25, 0.04, 0.34, "#fff4d7");
-      }
-    }
+    if (eq.feet)
+      for (const leg of legs)
+        part(
+          group(leg),
+          0,
+          -0.444,
+          -0.037,
+          0.254,
+          0.274,
+          0.383,
+          ITEMS[eq.feet.id].color,
+          "capsule",
+          "gloss",
+        );
     if (eq.offhand) {
       const g = group(arms[0]);
-      g.position.set(-0.05, -0.32, -0.17);
-      part(g, 0, 0, 0, 0.43, 0.57, 0.1, "#b48a5c");
-      part(g, 0, 0, -0.06, 0.34, 0.46, 0.035, "#cda474");
-      part(g, 0, 0, -0.09, 0.11, 0.11, 0.035, "#a0aaa4");
+      g.position.set(-0.05, -0.32, -0.184);
+      part(g, 0, 0, 0, 0.43, 0.57, 0.1, "#b48a5c", "box");
+      part(g, 0, 0, -0.06, 0.34, 0.46, 0.035, "#cda474", "box");
+      part(g, 0, 0, -0.09, 0.11, 0.11, 0.035, "#a0aaa4", "crystal", "gloss");
     }
     if (eq.cape) {
+      const c = ITEMS[eq.cape.id]?.color || "#49bfd0";
       cape = new THREE.Group();
-      cape.position.set(0, 1.12, 0.28);
+      cape.position.set(0, 1.16, 0.351);
       gear.add(cape);
+      cape.lower = new THREE.Group();
+      cape.lower.position.y = -0.367;
+      cape.add(cape.lower);
+      part(cape, 0, -0.177, 0, 0.538, 0.394, 0.065, c, "skirt");
+      part(cape.lower, 0, -0.183, 0, 0.594, 0.421, 0.064, c, "cylinder");
+      part(
+        cape.lower,
+        0,
+        -0.376,
+        0,
+        0.606,
+        0.063,
+        0.071,
+        "#fff2db",
+        "cylinder",
+      );
       part(
         cape,
         0,
-        -0.38,
-        0.08,
-        0.55,
-        0.78,
-        0.065,
-        ITEMS[eq.cape.id]?.color || "#49bfd0",
+        -0.232,
+        0.04,
+        0.176,
+        0.195,
+        0.04,
+        "#ffce54",
+        "crystal",
+        "gloss",
       );
-      part(cape, 0, -0.74, 0.08, 0.59, 0.08, 0.075, "#fff4d7");
-      part(cape, 0, -0.3, 0.125, 0.17, 0.17, 0.025, "#f2b849").rotation.z =
-        Math.PI / 4;
     }
   }
 
@@ -294,10 +412,37 @@ export function makeAvatar(appearance) {
       }
       arms[1].rotation.x -= Math.sin((swing / 0.28) * Math.PI) * 1.1;
       if (blocking) arms[0].rotation.x = -1.1;
-      if (cape) cape.rotation.x = 0.15 + Math.sin(t * 4) * 0.04 + walk * 0.2;
+      const breathe = Math.sin(t * 2.4) * 0.011;
+      torso.position.y += breathe;
+      for (const arm of arms) arm.position.y = 1.153 + breathe;
+      const blink = t - blinkAt;
+      if (blink > 0.14) blinkAt = t + 3.5 + Math.random() * 2;
+      for (const eye of eyes)
+        eye.scale.y =
+          1 -
+          (blink >= 0 && blink < 0.14
+            ? 0.85 * Math.sin((Math.PI * blink) / 0.14)
+            : 0);
+      const squash = Math.min(1, (player.land || 0) / 0.12);
+      root.scale.set(1 + 0.06 * squash, 1 - 0.08 * squash, 1 + 0.06 * squash);
+      if (cape) {
+        const air = player.grounded ? 0 : 0.21;
+        cape.rotation.x = -0.11 - 0.28 * walk - air - 0.06 * Math.sin(t * 4);
+        cape.lower.rotation.x =
+          -0.15 * walk - 0.12 * Math.sin(t * 5 - 0.9) - air * 0.7;
+      }
     },
+    collect(pool) {
+      if (!root.visible) return;
+      root.updateMatrixWorld(true);
+      root.traverseVisible((o) => {
+        const { shape, tier, color } = o.userData;
+        if (shape) pool.submit(shape, tier, o.matrixWorld, color);
+      });
+    },
+    // Bone nodes only. Geometry and materials are shared by the pool.
     dispose() {
-      for (const m of materials.values()) m.dispose();
+      root.clear();
     },
   };
 }
@@ -314,8 +459,10 @@ export class AvatarPreview {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.setClearColor("#dce8c6", 0);
     this.scene = new THREE.Scene();
-    this.scene.add(new THREE.HemisphereLight("#fff4d7", "#657453", 2.5));
-    const sun = new THREE.DirectionalLight("#fff0d1", 3);
+    this.pool = new SculptPool(this.scene);
+    this.studio = wardrobeLight(this.renderer, this.scene);
+    this.scene.add(new THREE.HemisphereLight("#f3faff", "#8c7956", 2.08));
+    const sun = new THREE.DirectionalLight("#ffebc3", 2.84);
     sun.position.set(-3, 5, -4);
     this.scene.add(sun);
     this.camera = new THREE.PerspectiveCamera(33, 1, 0.1, 15);
@@ -333,31 +480,7 @@ export class AvatarPreview {
       this.avatar.dispose();
     }
     this.avatar = makeAvatar(a);
-    if (this.friend) {
-      this.scene.remove(this.friend);
-      this.friend.children.forEach((c) => c.material.dispose());
-      this.friend = null;
-    }
-    if (a.partner) {
-      const friend = (this.friend = new THREE.Group());
-      companion(
-        { phase: 0 },
-        TRAIL[a.partner - 1],
-        0,
-        (_, x, y, z, w, h, d, c) => {
-          const box = new THREE.Mesh(
-            cube,
-            new THREE.MeshStandardMaterial({ color: c }),
-          );
-          box.position.set(x, y, z);
-          box.scale.set(w, h, d);
-          friend.add(box);
-        },
-      );
-      friend.position.set(-0.53, 0, -0.32);
-      friend.scale.setScalar(0.62);
-      this.scene.add(friend);
-    }
+    this.friend = TRAIL[a.partner - 1];
     this.scene.add(this.avatar.root);
   }
   render(dt) {
@@ -382,11 +505,25 @@ export class AvatarPreview {
       flying: false,
     };
     this.avatar.animate(p, this.elapsed);
+    this.pool.begin("high");
     if (this.friend) {
-      this.avatar.root.position.x = 0.15;
-      this.friend.position.y = 0.028 * Math.abs(Math.sin(this.elapsed * 2));
-      this.friend.rotation.y = this.angle * 0.6;
+      this.avatar.root.position.x = 0.177;
+      companion(
+        {
+          x: -0.531,
+          y: 0,
+          z: -0.32,
+          phase: 0,
+          yaw: this.angle * 0.6,
+          growAt: 1,
+        },
+        this.friend,
+        this.elapsed,
+        this.pool,
+      );
     }
+    this.avatar.collect(this.pool);
+    this.pool.finish();
     this.renderer.render(this.scene, this.camera);
   }
 }

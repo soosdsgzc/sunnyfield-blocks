@@ -200,7 +200,7 @@ export const menusMethods = {
     $("hud").hidden = true;
   },
   play() {
-    $("bottom").append($("toast"));
+    $("hud-notices").append($("toast"));
     this.hide();
     $("menu").hidden = true;
     $("hud").hidden = false;

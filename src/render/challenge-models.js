@@ -1,3 +1,4 @@
+import { sculpt, eyes, sides } from "./sculpt-pool.js";
 import { drawMarks } from "./trial-effects.js";
 import { guardian, palette } from "./guardian-rig.js";
 import { arena, markers } from "../game/challenges.js";
@@ -92,17 +93,32 @@ function guardians(v, g, t) {
     for (let k = 0; k < 3; k++)
       v.cube(e, 0, 0.64 + k * 0.23, 0, 0.54 - 0.1 * k, 0.07, 0.63, "#fff6ce");
     v.cube(e, 0, 1.68, 0, 1.13, 0.24, 0.86, col);
-    v.cube(
+    v.sculpt.part(
       e,
+      "torus",
+      "gloss",
+      0,
+      1.836,
+      0,
+      0.693,
+      0.693,
+      0.333,
+      "#ffc662",
+      Math.PI / 2,
+    );
+    v.sculpt.part(
+      e,
+      "crystal",
+      "emissive",
       0,
       2.15 + 0.07 * Math.sin(t * 3),
       0,
-      0.48,
-      0.48,
-      0.48,
+      0.53,
+      0.655,
+      0.49,
       g.campaign.wins[e.i] ? "#8cf3aa" : "#ffcf49",
       0,
-      0.785,
+      t,
     );
   }
   const a = arena(g, 4);
@@ -194,23 +210,25 @@ function trailFriends(v, g, t) {
           );
     }
     const p = { ...b, y: b.y + 1.1 + Math.sin(t * 4) * 0.1 };
-    v.cube(p, 0, 0, -0.6, 1.5, 1.15, 0.95, color);
-    v.face(p, 0, -1.1, 0.3);
-    for (const s of [-1, 1]) {
-      v.cube(
-        p,
+    const b = sculpt(v.sculpt, p);
+    b("sphere", 0, 0, -0.6, 1.5, 1.15, 0.95, color, "skin");
+    eyes(b, 0.04, -1.051, 0.272, 0.151);
+    for (const s of sides) {
+      b(
+        "leaf",
         s * 0.49,
-        0.65,
+        0.531,
         -0.52,
-        0.28,
-        0.38,
-        0.38,
+        0.31,
+        0.493,
+        0.215,
         "#ffdf8a",
-        0,
-        -s * 0.31,
+        "skin",
+        -s * 0.63,
       );
-      v.cube(p, s * 0.94, 0.25 * b.age, -0.56, 0.38, 0.49, 0.49, color);
+      b("capsule", s * 0.737, 0.23 * b.age, -0.55, 0.332, 0.46, 0.34, color);
     }
+    v.contacts.add(p, 1.4);
   }
   const c = g.campaign;
   if (!c.wins[4]) return;
@@ -231,11 +249,37 @@ function trailFriends(v, g, t) {
     y: pet.y + 0.14 * Math.sin(t * 3),
     yaw: Math.atan2(pet.x - q.x, pet.z - q.z),
   };
-  v.cube(p, 0, 0, 0, 0.68, 0.56, 0.57, "#7599af");
-  v.cube(p, 0, 0, -0.26, 0.54, 0.36, 0.08, "#f9efce");
-  v.face(p, 0.05, -0.32, 0.135);
-  v.cube(p, 0, 0.34, 0, 0.75, 0.15, 0.61, "#ffca43");
-  v.cube(p, 0, 0.52, 0, 0.22, 0.22, 0.22, "#fff49d", 0, 0.78);
-  for (const s of [-1, 1])
-    v.cube(p, s * 0.43, 0.09 * Math.sin(t * 6), 0, 0.16, 0.25, 0.28, "#89bdd0");
+  const model = sculpt(v.sculpt, p);
+  model("sphere", 0, 0, 0, 0.68, 0.602, 0.57, "#7599af");
+  model("sphere", 0, 0, -0.168, 0.543, 0.373, 0.313, "#f9efce", "skin");
+  eyes(model, 0.035, -0.307, 0.107, 0.077);
+  model("torus", 0, 0.291, 0, 0.653, 0.599, 0.516, "#ffca43", "gloss", 0, 1.57);
+  model(
+    "crystal",
+    0,
+    0.487,
+    0,
+    0.21,
+    0.248,
+    0.237,
+    "#fff49d",
+    "emissive",
+    0,
+    0,
+    t,
+  );
+  for (const s of sides)
+    model(
+      "leaf",
+      s * 0.363,
+      0.079 * Math.sin(t * 6),
+      0,
+      0.223,
+      0.327,
+      0.135,
+      "#89bdd0",
+      "matte",
+      -s * 1.28,
+    );
+  v.contacts.add(p, 0.94);
 }

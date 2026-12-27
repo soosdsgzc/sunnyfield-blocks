@@ -1,3 +1,4 @@
+import { quadSpheres } from "./sight-window.js";
 import { BackSide } from "three";
 // A camera anywhere in a 16 x 8 x 16 cell sees the same subset of axis
 // directions on a distant chunk. Never discard a face it might see.
@@ -13,10 +14,12 @@ export function prepareFacing(m) {
   };
   m.onAfterShadow = () => g.setDrawRange(0, state.frontCount);
 }
-export function filterFacing(m, count, dx, dz, y0, sunX) {
+export function filterFacing(m, count, dx, dz, y0, sunX, window, bounds) {
   const g = m.geometry,
     state = m.userData;
-  const key = count + "/" + dx + "/" + dz + "/" + y0 + "/" + sunX;
+  const planes = window?.region(bounds) ?? 0;
+  const batch = planes <= 0 ? planes : window.epoch;
+  const key = count + "/" + dx + "/" + dz + "/" + y0 + "/" + sunX + "/" + batch;
   if (key === state.directionKey) return;
   state.directionKey = key;
   const source = state.source,
@@ -27,6 +30,7 @@ export function filterFacing(m, count, dx, dz, y0, sunX) {
   // light is always above and south of the target. Only X changes sign.
   // Order the indices as camera-only, shared, sun-only, then neither.
   const sizes = [0, 0, 0, 0];
+  if (planes > 0 && !state.spheres) state.spheres = quadSpheres(p, source);
   for (let i = 0; i < count; i += 6) {
     // Every quad uses four consecutive vertices and starts with vertex 0.
     const a = source[i] * 3;
@@ -39,6 +43,8 @@ export function filterFacing(m, count, dx, dz, y0, sunX) {
       forSun = !flat || n[a + 1] < 0;
       hidden = flat && (n[a + 1] > 0 ? y > y0 + 8 : y < y0);
     }
+    if (!hidden && planes)
+      hidden = planes < 0 || window.hidden(state.spheres, (i / 6) * 4, planes);
     const group = hidden ? (forSun ? 2 : 3) : forSun ? 1 : 0;
     state.groups[i / 6] = group;
     sizes[group] += 6;

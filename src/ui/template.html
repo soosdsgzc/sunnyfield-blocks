@@ -54,84 +54,98 @@
       <div class="loading-track"><i id="loading-progress"></i></div>
       <span id="loading-text" class="muted">{{COPY:HTML_016}}</span>
     </div>
-    <div id="hud" hidden><div id="celebrate" hidden></div><div id="trial-feedback" hidden></div><div id="boss-bar" hidden></div>
-      <div id="wayfinder" hidden><i>↑</i><span></span></div><div id="region-banner" role="status" hidden></div>
-      <div id="navigation" class="navigation">
-        <span id="nav-arrow" class="nav-arrow">↑</span>
-        <div>
-          <strong id="nav-label"></strong><span id="nav-distance"></span
-          ><small id="nav-hint"></small>
-        </div>
-      </div>
-
-      <div class="topbar">
-        <div class="hud-brand">
-          <span class="brand-mark">✦</span>
-          <div>
-            <strong id="world-name">{{COPY:HTML_017}}</strong
-            ><small id="save-status">{{COPY:HTML_018}}</small>
-          </div>
-        </div>
-        <div class="time-label">
-          <span id="sun-px"></span><span class="time-dot" hidden id="time-dot"></span
-          ><span id="clock-label">{{COPY:HTML_019}}</span
-          ><span id="mode-label">{{COPY:HTML_020}}</span
-          ><span id="flight-hint" hidden>{{COPY:FLIGHT_TOGGLE}}<b>{{COPY:HTML_030}}</b>{{COPY:FLIGHT_LABEL}}</span><span id="descend-hint" hidden><b data-action-key="sneak">C</b>{{COPY:DESCEND_LABEL}}</span><span id="view-label">{{COPY:HTML_021}}</span
-          ><span id="biome-label"></span><span id="dir-px"></span><span id="map-heading"></span>
-        </div>
-      </div>
-      <div class="guide" id="guide">
-        <button id="guide-close" aria-label="隐藏提示">×</button>
-        <div class="guide-label" id="guide-label">{{COPY:HTML_022}}</div>
-        <strong id="guide-title">{{COPY:HTML_023}}</strong>
-        <p id="guide-text">{{COPY:HTML_024}}</p>
-      </div>
-      <div class="crosshair" id="crosshair"></div>
-      <div id="quest-hud" class="quest-hud">
-        <button
-          id="quest-toggle"
-          class="quest-toggle"
-          aria-label="折叠任务"
-          aria-expanded="true"
-        >
-          −
-        </button>
-        <button id="open-journal" class="quest-open">
-          <span class="quest-kicker">{{COPY:HTML_025}}</span
-          ><strong id="quest-title"></strong><i id="power-px"></i><span id="quest-count"></span
-          ><span class="quest-track"><i id="quest-fill"></i></span
-          ><span id="quest-hint"></span>
-        </button>
-      </div>
-      <div id="mine-meter" hidden><i></i></div>
-      <div class="target-label" id="target-label" hidden>
-        <small id="target-kind"></small><strong id="target-name"></strong>
-        <div id="target-health" hidden>
-          <i id="target-health-fill"></i><b id="target-health-value"></b>
-        </div>
-        <span id="target-help"></span>
-      </div>
-
-      <div id="bottom">
+    <!-- The only elements anchored to the sight line are the reticle and the digging meter. -->
+    <div id="hud" hidden>
+      <div class="hud-player">
         <div id="vitals" class="vitals" hidden>
-          <div class="vital">
-            <span><i id="heart-px"></i> 生命 <b id="health-value">20 / 20</b></span>
+          <div class="vital" role="group" aria-label="生命">
+            <i id="heart-px"></i>
             <div><i id="health-fill"></i></div>
+            <b id="health-value">20 / 20</b>
           </div>
-          <div class="vital hunger">
-            <span><i id="food-px"></i> 饱食 <b id="hunger-value">20 / 20</b></span>
+          <div class="vital hunger" role="group" aria-label="饱食">
+            <i id="food-px"></i>
             <div><i id="hunger-fill"></i></div>
+            <b id="hunger-value">20 / 20</b>
           </div>
-          <div class="vital air" id="air-vital" hidden>
-            <span>{{COPY:HTML_028}}<b id="air-value">12 / 12</b></span>
+          <div class="vital air" id="air-vital" role="group" aria-label="氧气" hidden>
+            <i id="air-px"></i>
             <div><i id="air-fill"></i></div>
+            <b id="air-value">12 / 12</b>
           </div>
         </div>
         <div id="equipment-hud" hidden></div>
-        <div id="selected-name"></div>
-        <div id="hotbar" class="hotbar"></div>
+        <div id="flight-hint" hidden>{{COPY:FLIGHT_TOGGLE}} <kbd>{{COPY:HTML_030}}</kbd> {{COPY:FLIGHT_LABEL}}</div>
+        <div id="descend-hint" hidden><kbd data-action-key="sneak">C</kbd> {{COPY:DESCEND_LABEL}}</div>
+        <div class="guide" id="guide">
+          <button id="guide-close" type="button" aria-label="隐藏提示">×</button>
+          <div class="guide-label" id="guide-label">{{COPY:HTML_022}}</div>
+          <strong id="guide-title">{{COPY:HTML_023}}</strong>
+          <p id="guide-text">{{COPY:HTML_024}}</p>
+        </div>
+        <div id="hud-notices"></div>
+        <div id="celebrate" hidden></div>
+      </div>
+
+      <div class="hud-travel">
+        <div class="topbar">
+          <div class="hud-brand" hidden>
+            <strong id="world-name">{{COPY:HTML_017}}</strong>
+            <small id="save-status">{{COPY:HTML_018}}</small>
+            <span id="mode-label">{{COPY:HTML_020}}</span>
+            <span id="view-label">{{COPY:HTML_021}}</span>
+            <span class="time-dot" hidden id="time-dot"></span>
+          </div>
+          <div class="time-label">
+            <span id="sun-px"></span><span id="clock-label">{{COPY:HTML_019}}</span>
+            <span id="biome-label"></span>
+            <span id="region-banner" role="status" hidden></span>
+            <span id="dir-px"></span><span id="map-heading"></span>
+          </div>
+        </div>
+        <div id="boss-bar" hidden></div>
+        <div id="trial-feedback" role="status" hidden></div>
+        <div class="route-board">
+          <div id="quest-hud" class="quest-hud">
+            <button id="quest-toggle" aria-controls="open-journal navigation" type="button" class="quest-toggle" aria-label="折叠任务" aria-expanded="true">−</button>
+            <button id="open-journal" type="button" class="quest-open">
+              <span class="quest-kicker" data-action-key="journal" aria-label="打开冒险手记">J</span>
+              <strong id="quest-title"></strong>
+              <span class="quest-stat"><i id="power-px"></i><span id="quest-count"></span></span>
+              <span class="quest-track"><i id="quest-fill"></i></span>
+              <span id="quest-hint"></span>
+            </button>
+          </div>
+          <div id="navigation" class="navigation" hidden>
+            <div class="nav-line">
+              <span id="nav-arrow" class="nav-arrow">↑</span>
+              <strong id="nav-label"></strong>
+              <span id="nav-distance"></span>
+            </div>
+            <small id="nav-hint"></small>
+          </div>
+        </div>
+        <div id="wayfinder" hidden><i>↑</i><span></span></div>
+      </div>
+      <div class="crosshair" id="crosshair"></div>
+      <div id="mine-meter" hidden><i></i></div>
+
+      <div id="bottom">
+        <div class="action-line">
+          <div class="target-label" id="target-label" hidden>
+            <strong id="target-name"></strong>
+            <span id="target-help"></span>
+          </div>
+          <div id="selected-name" role="status" hidden></div>
+        </div>
+        <div id="hotbar" class="hotbar" role="group" aria-label="快捷物品栏"></div>
         <div class="key-hint">
-          <kbd data-action-key="inventory">E</kbd>{{COPY:HTML_029}}<kbd>{{COPY:HTML_030}}</kbd>{{COPY:HTML_031}}<kbd data-action-key="view">V</kbd>{{COPY:HTML_033}}<span id="journal-hint"><kbd data-action-key="journal">J</kbd>{{COPY:HTML_034}}</span><kbd data-action-key="pause">Esc</kbd>{{COPY:HTML_035}}　更多 <kbd data-action-key="help">?</kbd>
+          <span><kbd data-action-key="inventory">E</kbd>背包</span>
+          <span><kbd data-action-key="jump">空格</kbd>跳</span>
+          <span><kbd data-action-key="view">V</kbd>视角</span>
+          <span id="journal-hint"><kbd data-action-key="journal">J</kbd>手记</span>
+          <span><kbd data-action-key="pause">Esc</kbd>暂停</span>
+          <span><kbd data-action-key="help">?</kbd>更多</span>
         </div>
       </div>
     </div>
@@ -362,6 +376,8 @@
           ><span><b data-action-key="view">V / F5</b>{{COPY:HTML_130}}</span
           ><span data-adventure-help
             ><b data-action-key="journal">J / Tab</b>{{COPY:HTML_131}}</span
+          ><span data-adventure-help
+            ><b data-action-key="foldTask">− / +</b>{{COPY:HUD_FOLD_HELP}}</span
           ><span data-adventure-help
             ><b data-action-key="eat">F</b>{{COPY:HTML_132}}</span
           ><span><b>{{COPY:HTML_133}}</b>{{COPY:HTML_134}}</span

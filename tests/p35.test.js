@@ -128,9 +128,15 @@ test("P3.5 · bounded rig poses and recovery at sixty frames per second", () => 
       openFor: 2.25,
     };
     const model = {
-      mesh: { instanceMatrix: { count: 850 } },
+      sculpt: {
+        part(p, shape, tier, x, y, z, w, h, d, color, rx, ry, rz) {
+          assert(shape && tier && color);
+          assert([rx, ry, rz].every(Number.isFinite));
+          model.measure(p, x, y, z, w, h, d);
+        },
+      },
       n: 0,
-      cube(p, x, y, z, w, h, d) {
+      measure(p, x, y, z, w, h, d) {
         this.n++;
         assert([p.x, p.y, p.z, x, y, z, w, h, d].every(Number.isFinite));
         assert(w > 0 && h > 0 && d > 0);

@@ -25,3 +25,27 @@ export function weave(strength = 0.09) {
   }
   return textures.get(strength);
 }
+
+// A separate cache keeps the pixel weave on flat props. Convert the linear
+// source once, so sRGB decoding neither darkens the cloth nor warms skin.
+const curved = new Map();
+export function weaveSmooth(strength = 0.09) {
+  if (!curved.has(strength)) {
+    const bytes = weave(strength).image.data.slice(),
+      channel = new T.Color();
+    for (let i = 0; i < bytes.length; i++)
+      if (i % 4 !== 3)
+        bytes[i] = Math.round(
+          255 * channel.setRGB(bytes[i] / 255, 0, 0).convertLinearToSRGB().r,
+        );
+    const t = new T.DataTexture(bytes, 16, 16);
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.magFilter = T.LinearFilter;
+    t.minFilter = T.LinearMipmapLinearFilter;
+    t.colorSpace = T.SRGBColorSpace;
+    t.generateMipmaps = true;
+    t.needsUpdate = true;
+    curved.set(strength, t);
+  }
+  return curved.get(strength);
+}

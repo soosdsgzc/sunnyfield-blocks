@@ -158,11 +158,7 @@ export class UI {
       if (this.helpReturn === "pause") this.panel("pause");
       else this.hide();
     });
-    bind("quest-toggle", () => {
-      const collapsed = $("quest-hud").classList.toggle("collapsed");
-      $("quest-toggle").textContent = collapsed ? "+" : "−";
-      $("quest-toggle").setAttribute("aria-expanded", String(!collapsed));
-    });
+    bind("quest-toggle", () => this.foldTask());
     bind("guide-close", () => {
       actions.setting("guide", false);
       $("guide-enabled").checked = false;

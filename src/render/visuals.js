@@ -1,7 +1,15 @@
-import { weave } from "./weave.js";
+import { SculptPool } from "./sculpt-pool.js";
+import { PONY_BODY_SHIFT } from "./pony.js";
+import { ContactShadowPool } from "./contact-shadows.js";
+import { weaveSmooth } from "./weave.js";
+import { flowerbed } from "./florets.js";
 import { meadow } from "./meadow.js";
+import { focusLens } from "./lens.js";
 import { emitters } from "./bloom.js";
 import { skyDetails, dome, daylight } from "./horizon.js";
+import { updateShore } from "./lake-view.js";
+import { studioDay } from "./marzipan-sky.js";
+import { frameGrip } from "./woodland-grip.js";
 import { motion, poseAvatar, handMotion } from "./gestures.js";
 import { weather } from "./weather.js";
 import { reeds } from "./reeds.js";
@@ -10,6 +18,7 @@ import { makeTitle } from "./title.js";
 import { makeMoon } from "./moon.js";
 import { EditPreview } from "./edit-preview.js";
 import { initializeLighting, skyColors } from "./lighting.js";
+import { updateEnvMap, syncHand } from "./skylight.js";
 import { qualityMethods } from "./quality.js";
 import { skyMethods } from "./sky.js";
 import { chunksMethods } from "./chunks.js";
@@ -43,13 +52,13 @@ export class Visuals {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = 1.06;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.scene = new THREE.Scene();
     this.adventure = new AdventureVisuals(this.scene);
-    this.scene.fog = new THREE.Fog("#c2e4d5", 45, 78);
+    this.scene.fog = new THREE.Fog("#ffedcd", 45, 78);
     this.camera = new THREE.PerspectiveCamera(
       72,
       innerWidth / innerHeight,
@@ -61,14 +70,14 @@ export class Visuals {
     this.icon = iconFactory(this.atlas);
     this.opaque = atlasMaterial(this.atlas);
     this.water = patchAtlas(
-      new THREE.MeshPhongMaterial({
+      new THREE.MeshStandardMaterial({
         map: this.atlas.texture,
         vertexColors: true,
         transparent: true,
         opacity: 0.64,
         depthWrite: false,
-        shininess: 95,
-        specular: "#edf5cf",
+        roughness: 0.185,
+        metalness: 0.036,
       }),
       true,
     );
@@ -139,11 +148,23 @@ export class Visuals {
     this.scene.add(this.stars);
     this.dummy = new THREE.Object3D();
     this.clouds = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(),
-      new THREE.MeshLambertMaterial({ color: "#fff7df" }),
+      new THREE.SphereGeometry(0.62, 10, 8),
+      new THREE.MeshStandardMaterial({
+        color: "#fff9ec",
+        roughness: 0.95,
+        metalness: 0,
+        transparent: true,
+        opacity: 0.93,
+        depthWrite: false,
+      }),
       180,
     );
     this.clouds.frustumCulled = false;
+    this.clouds.renderOrder = -3;
+    this.clouds.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.cloudView = new THREE.Frustum();
+    this.cloudProjection = new THREE.Matrix4();
+    this.cloudBound = new THREE.Sphere();
     this.scene.add(this.clouds);
     this.outline = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(1.012, 1.012, 1.012)),
@@ -156,13 +177,29 @@ export class Visuals {
     this.protectOutline = protectOutline(this.outline);
     this.outline.visible = false;
     this.scene.add(this.outline);
-    this.crackMaterial = atlasMaterial(this.atlas, {
+    // A decal does not need terrain lighting, shoreline reflections or
+    // relief maps. Keep the same nine atlas frames, bias and depth test.
+    this.crackMaterial = new THREE.MeshBasicMaterial({
+      map: this.atlas.texture,
       transparent: true,
       alphaTest: 0.01,
+      alphaToCoverage: true,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -2,
     });
+    this.crackMaterial.onBeforeCompile = (s) => {
+      s.vertexShader =
+        "attribute float tile;\n" +
+        s.vertexShader.replace(
+          "#include <uv_vertex>",
+          `
+        #include <uv_vertex>
+        vMapUv=vec2((mod(tile,16.)*32.+8.+uv.x*16.)/512.,
+            1.-(floor(tile/16.)*32.+8.+(1.-uv.y)*16.)/256.);
+      `,
+        );
+    };
     this.crack = new THREE.Mesh(this.blockGeometry(54), this.crackMaterial);
     this.crack.visible = false;
     this.scene.add(this.crack);
@@ -185,19 +222,13 @@ export class Visuals {
       new THREE.MeshLambertMaterial(),
       128,
     );
+    // Allocate per-instance colour up front so a first click never
+    // switches programs to enable instanceColor. Submit only live pieces.
+    this.particleMesh.setColorAt(0, new THREE.Color(0xffffff));
+    this.particleMesh.count = 0;
     this.particleMesh.frustumCulled = false;
     this.particleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.scene.add(this.particleMesh);
-    this.animalMesh = new THREE.InstancedMesh(
-      new RoundedBoxGeometry(1, 1, 1, 1, 0.055),
-      new THREE.MeshStandardMaterial({ roughness: 0.92, map: weave(0.1) }),
-      512,
-    );
-    this.animalMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.animalMesh.castShadow = this.animalMesh.receiveShadow = true;
-    this.animalMesh.frustumCulled = false;
-    this.animalMesh.count = 0;
-    this.scene.add(this.animalMesh);
     this.dropMesh = new THREE.InstancedMesh(
       new THREE.BoxGeometry(0.23, 0.23, 0.23),
       new THREE.MeshLambertMaterial(),
@@ -213,25 +244,52 @@ export class Visuals {
       0.01,
       5,
     );
-    this.handScene.add(new THREE.HemisphereLight("#fff4da", "#ab9070", 2.5));
-    const light = new THREE.DirectionalLight("#fff3d1", 2);
-    light.position.set(-2, 4, 3);
-    this.handScene.add(light);
+    this.handHemi = new THREE.HemisphereLight();
+    this.handSun = new THREE.DirectionalLight();
+    this.handTorch = new THREE.PointLight("#ffba66", 0, 4);
+    this.handScene.add(this.handHemi, this.handSun, this.handTorch);
+    this.updateEnvMap = updateEnvMap;
     this.hand = new THREE.Group();
     const arm = new THREE.Mesh(
-      new THREE.BoxGeometry(0.19, 0.42, 0.21),
-      new THREE.MeshLambertMaterial({ color: "#edba8c", map: weave(0.055) }),
+      new THREE.CapsuleGeometry(0.078, 0.22, 5, 12),
+      new THREE.MeshStandardMaterial({
+        roughness: 0.62,
+        color: "#edba8c",
+        map: weaveSmooth(0.055),
+      }),
     );
-    arm.position.set(0, -0.12, 0);
-    arm.rotation.z = -0.2;
+    arm.position.set(0, -0.14, 0);
+    arm.rotation.z = 0.27;
+    // One skin material, separate named parts for both poses. Geometry is
+    // replaced at the first heldItem call with the sculpted, shared seam.
+    const shape = new THREE.SphereGeometry(1, 14, 10);
+    const palm = new THREE.Mesh(shape, arm.material);
+    palm.name = "palm";
+    palm.scale.set(0.103, 0.076, 0.086);
+    palm.position.set(-0.01, -0.008, -0.009);
+    const thumb = new THREE.Mesh(shape, arm.material);
+    thumb.name = "thumb";
+    thumb.scale.set(0.043, 0.064, 0.042);
+    thumb.position.set(-0.084, 0.002, 0.054);
+    thumb.rotation.z = 0.58;
     const cuff = new THREE.Mesh(
-      new THREE.BoxGeometry(0.21, 0.17, 0.23),
-      new THREE.MeshLambertMaterial({ color: "#83bd55", map: weave(0.135) }),
+      new THREE.CylinderGeometry(0.094, 0.102, 0.16, 14),
+      new THREE.MeshStandardMaterial({
+        roughness: 0.9,
+        color: "#83bd55",
+        map: weaveSmooth(0.135),
+      }),
     );
-    cuff.position.set(0.03, -0.33, 0);
+    cuff.position.set(0.025, -0.255, 0);
     this.arm = arm;
     this.cuff = cuff;
-    this.hand.add(arm, cuff);
+    const roll = new THREE.Mesh(
+      new THREE.TorusGeometry(0.088, 0.015, 7, 16),
+      cuff.material,
+    );
+    roll.position.set(0.025, -0.18, 0);
+    roll.rotation.x = Math.PI / 2;
+    this.hand.add(arm, palm, thumb, cuff, roll);
     this.held = new THREE.Group();
     this.held.position.set(0, 0.14, -0.08);
     this.hand.add(this.held);
@@ -243,14 +301,19 @@ export class Visuals {
     );
     const shieldBoss = new THREE.Mesh(
       new THREE.BoxGeometry(0.09, 0.09, 0.04),
-      new THREE.MeshStandardMaterial({ color: "#a0aaa4" }),
+      new THREE.MeshStandardMaterial({
+        color: "#a0aaa4",
+        metalness: 0.5,
+        roughness: 0.25,
+      }),
     );
     shieldBoss.position.z = 0.06;
     this.shield.add(shieldBody, shieldBoss);
     this.sunBadge = new THREE.Group();
     const rim = new THREE.MeshStandardMaterial({
       color: "#ffe488",
-      roughness: 0.55,
+      metalness: 0.62,
+      roughness: 0.24,
     });
     for (const side of [-1, 1]) {
       for (const axis of [0, 1]) {
@@ -298,18 +361,11 @@ export class Visuals {
     gradient.addColorStop(1, "rgba(34,57,46,0)");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 64, 64);
-    this.contactShadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.3, 1.3),
-      new THREE.MeshBasicMaterial({
-        map: new THREE.CanvasTexture(shadowCanvas),
-        transparent: true,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-      }),
+    this.sculpt = this.adventure.sculpt = new SculptPool(this.scene);
+    this.contacts = this.adventure.contacts = new ContactShadowPool(
+      this.scene,
+      new THREE.CanvasTexture(shadowCanvas),
     );
-    this.contactShadow.rotation.x = -Math.PI / 2;
-    this.scene.add(this.contactShadow);
     this.beacon = new THREE.Group();
     this.beaconArrow = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.25),
@@ -420,30 +476,16 @@ export class Visuals {
         w.mesh.material.opacity = w.life * 0.38;
       }
     }
-    const hit =
-      !wet && !menu && world
-        ? raycast(
-            world,
-            { ...player.p, y: player.p.y + 0.1 },
-            { x: 0, y: -1, z: 0 },
-            4,
-          )
-        : null;
-    this.contactShadow.visible = !!hit;
-    if (hit) {
-      this.contactShadow.position.set(
-        player.p.x,
-        player.p.y + 0.11 - hit.distance,
-        player.p.z,
-      );
+    if (!wet && !menu && world) {
       const sunny = this.renderer.shadowMap.enabled
         ? THREE.MathUtils.smoothstep(this.sun.intensity, 0.6, 2.1) *
           this.skyUniforms.waterSun.value
         : 0;
-      this.contactShadow.material.opacity =
-        (0.65 * (1 - 0.76 * sunny)) / (1 + hit.distance * 0.8);
-      this.contactShadow.scale.setScalar(
-        (1 + hit.distance * 0.15) * (1 - 0.37 * sunny),
+      this.contacts.add(
+        player.p,
+        1.15 * (1 - 0.31 * sunny),
+        0.69 * (1 - 0.73 * sunny),
+        true,
       );
     }
   }
@@ -567,7 +609,7 @@ export class Visuals {
       for (const leg of this.avatar.legs) leg.rotation.x = 1.45;
     }
     if (player.mounted) {
-      this.avatar.root.position.y += 0.86;
+      this.avatar.root.position.y += 0.86 + PONY_BODY_SHIFT;
       for (const leg of this.avatar.legs) leg.rotation.x = 1.2;
     }
     this.shield.visible = !!equipment.offhand;
@@ -630,11 +672,15 @@ export class Visuals {
     if (this.storyGame)
       weather(this, this.storyGame, dt, menu, this.weatherEnabled);
     daylight(this, this.storyGame, dt, menu);
+    studioDay(this, menu);
+    updateShore(this, player, world, menu);
     meadow(this, player, world, menu);
+    flowerbed(this, player, world, menu);
     reeds(this, player, world);
     if (bob && view === "first" && !this.planView && !menu)
       this.camera.rotation.z = m.roll;
     this.waterEffects(player, world, dt, menu);
+    let chips = 0;
     for (let i = 0; i < 128; i++) {
       const q = this.particles[i];
       q.life -= dt;
@@ -647,16 +693,18 @@ export class Visuals {
         this.dummy.rotation.set(q.life * q.spin, q.life * 5, q.spin);
         this.dummy.scale.setScalar(q.size * Math.min(1, q.life * 4));
         this.particleMesh.setColorAt(
-          i,
+          chips,
           this.tempColor.set(q.color).multiplyScalar(q.shade),
         );
-      } else this.dummy.scale.setScalar(0);
-      this.dummy.updateMatrix();
-      this.particleMesh.setMatrixAt(i, this.dummy.matrix);
+        this.dummy.updateMatrix();
+        this.particleMesh.setMatrixAt(chips++, this.dummy.matrix);
+      }
     }
-    this.particleMesh.instanceMatrix.needsUpdate = true;
-    if (this.particleMesh.instanceColor)
+    this.particleMesh.count = chips;
+    if (chips) {
+      this.particleMesh.instanceMatrix.needsUpdate = true;
       this.particleMesh.instanceColor.needsUpdate = true;
+    }
     this.bounceTimer -= dt;
     if (this.bounceTimer > 0) {
       const q = this.bounceTimer / 0.22;
@@ -665,24 +713,64 @@ export class Visuals {
     } else this.bounce.visible = false;
     this.renderer.info.autoReset = false;
     this.renderer.info.reset();
+    if (this.fx) this.fx.tilt.value.setScalar(0);
     if (menu) {
       this.title ??= makeTitle();
       this.title(this.renderer, this.camera.aspect, this.elapsed);
       return;
     }
     this.camera.rotation.z += m.chip * 0.18;
+    this.avatar.collect(this.sculpt);
+    this.sculpt.finish();
+    this.contacts.finish();
     this.protectOutline(this.camera);
     this.selectLayers();
-    this.glass.blendAlpha = this.skyUniforms.air.value.z;
-    if (this.fx) this.fx.render(dt);
-    else this.renderer.render(this.scene, this.camera);
+    this.updateEnvMap();
+    syncHand(this);
+    const air = this.skyUniforms.air.value;
+    this.glass.blendAlpha = Math.max(air.z, air.y * 0.65);
+    // A new Metal pipeline may stall on its first actual draw even if
+    // shaders were linked ahead of time. Prime the two small overlays once
+    // per output format during world entry. Neither writes depth or colour.
+    const format = this.fx ? "hdr" : "screen";
+    const prepare =
+      this.feedbackFormat !== format &&
+      !this.crack.visible &&
+      !this.bounce.visible;
+    if (prepare)
+      for (const m of [this.crack, this.bounce]) {
+        m.visible = true;
+        m.frustumCulled = false;
+        m.material.colorWrite = false;
+      }
+    if (this.fx) {
+      const fx = this.fx;
+      if (!this.planView && !this.dipped)
+        fx.tilt.value.set(
+          fx.radius / fx.readBuffer.width,
+          fx.radius / fx.readBuffer.height,
+        );
+      focusLens(this);
+      fx.render(dt);
+    } else this.renderer.render(this.scene, this.camera);
+    if (prepare) {
+      this.feedbackFormat = format;
+      for (const m of [this.crack, this.bounce]) {
+        m.visible = false;
+        m.frustumCulled = true;
+        m.material.colorWrite = true;
+      }
+    }
     if (!menu && !this.planView && view === "first") {
       const swing = Math.sin((this.swing / 0.28) * Math.PI) * 0.19,
         stroke = m.stroke;
+      // Keep the cuff inside the 60° hand camera, with room on the
+      // outside for the pick head even at 4:3. Do not move the world view.
+      const aspect = this.handCamera.aspect;
       this.hand.position.set(
-        0.48,
-        -0.39 + sway * 0.8 - swing + stroke,
-        -0.78 - Math.abs(stroke),
+        Math.min(0.49, 0.37 * aspect - 0.15),
+        -0.258 + sway * 0.8 - swing + stroke,
+        -0.923 - Math.abs(stroke) - 0.15 * Math.max(0, 1.6 - aspect),
       );
       this.hand.rotation.set(
         -0.12 - swing * 1.5 - stroke * 2,
@@ -690,6 +778,13 @@ export class Visuals {
         0.05 - swing,
       );
       handMotion(this.hand, m);
+      // Limit only the outward end of the look sway. The bow string
+      // is the closest part to the camera and can otherwise leave frame.
+      this.hand.position.x = Math.min(
+        this.hand.position.x,
+        0.42 * aspect - 0.2,
+      );
+      frameGrip(this, aspect);
       this.renderer.autoClear = false;
       this.renderer.clearDepth();
       this.renderer.render(this.handScene, this.handCamera);

@@ -53,7 +53,9 @@ const styledTemplate = template.replace(
   palette(
     (await readFile("src/ui/styles.css", "utf8")) +
       "\n" +
-      (await readFile("src/ui/timber.css", "utf8")),
+      (await readFile("src/ui/timber.css", "utf8")) +
+      "\n" +
+      (await readFile("src/ui/hud.css", "utf8")),
   ),
 );
 const html =

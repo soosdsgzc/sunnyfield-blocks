@@ -1,150 +1,368 @@
 import { people } from "../game/town.js";
+import { sculpt, eyes, sides, honey, ink, milk } from "./sculpt-pool.js";
+const look = new WeakMap();
 export function drawResidents(v, g, t) {
   for (const m of g.residents || []) {
     const i = m.i,
       c = people[i].color,
-      hair = ["#683e2a", "#ae5835", "#423442"][i],
-      skin = ["#ffcd91", "#cc8654", "#ffdaae"][i],
-      milk = "#fff2ce",
-      gold = "#ffc03f";
+      hair = ["#66311b", "#8c3621", "#463145"][i],
+      skin = ["#ffc48d", "#cc8654", "#ffd4ab"][i];
     if (m.asleep) {
       const h = g.village.houses[i],
-        b = { x: h.x - 0.5, y: g.village.y + 1.58, z: h.z };
-      v.cube(b, 0, 0.25 + 0.02 * Math.sin(t * 2), 0.27, 0.78, 0.48, 1.16, c);
-      v.cube(b, 0, 0.28, -0.59, 0.66, 0.55, 0.55, hair);
-      v.cube(b, 0, 0.54, -0.55, 0.56, 0.06, 0.41, skin);
-      for (const s of [-1, 1])
-        v.cube(b, 0.14 * s, 0.58, -0.56, 0.1, 0.03, 0.04, hair);
+        b = sculpt(v.sculpt, { x: h.x - 0.5, y: g.village.y + 1.58, z: h.z });
+      b(
+        "capsule",
+        0,
+        0.218 + Math.sin(2 * t) * 0.012,
+        0.241,
+        0.753,
+        1.16,
+        0.453,
+        c,
+        "matte",
+        0,
+        1.57,
+      );
+      b("sphere", 0, 0.257, -0.553, 0.606, 0.539, 0.566, hair);
+      b("sphere", 0, 0.374, -0.528, 0.55, 0.405, 0.5, skin, "skin");
+      for (const s of sides)
+        b("sphere", s * 0.111, 0.565, -0.521, 0.084, 0.026, 0.022, ink);
       continue;
     }
-    const swing = m.walk ? Math.sin(t * 10) : 0,
-      work = m.working ? Math.sin(t * 5) : 0;
-    const p = {
+    v.contacts.add(m, 1.05);
+    const stride = m.walk ? Math.sin(t * 10) : 0,
+      dy = 0.014 * Math.sin(t * 2.5 + i) + 0.042 * Math.abs(stride),
+      work = m.working ? Math.sin(t * 4) : 0;
+    const b = sculpt(v.sculpt, { ...m, y: m.y + dy }),
+      p = g.player.p;
+    const angle = Math.atan2(m.x - p.x, m.z - p.z) - (m.yaw || 0);
+    const goal =
+      Math.hypot(p.x - m.x, p.z - m.z) < 5
+        ? Math.max(
+            -0.8,
+            Math.min(0.8, Math.atan2(Math.sin(angle), Math.cos(angle))),
+          )
+        : 0;
+    const last = look.get(m) || 0,
+      offset = last + (goal - last) * 0.093;
+    look.set(m, offset);
+    const head = sculpt(v.sculpt, {
       ...m,
-      y: m.y + Math.abs(swing) * 0.05 + 0.013 * Math.sin(t * 3 + i),
-    };
-    const box = (...a) => v.cube(p, ...a);
-    for (const s of [-1, 1]) {
-      box(0.14 * s, 0.24, 0, 0.218, 0.4, 0.25, "#47556a", s * swing * 0.5);
-      box(
-        0.14 * s,
-        0.105,
-        -0.03 - s * swing * 0.09,
-        0.24,
-        0.17,
-        0.33,
-        "#734633",
+      y: m.y + dy + 1.262,
+      yaw: (m.yaw || 0) + offset,
+    });
+    b(
+      i === 1 ? "sphere" : "skirt",
+      0,
+      0.714,
+      0,
+      i === 1 ? 0.754 : 0.65,
+      0.715,
+      0.556,
+      c,
+    );
+    b(
+      "sphere",
+      0,
+      0.687,
+      -0.19,
+      0.415,
+      0.552,
+      0.25,
+      i === 0 ? "#f3b33e" : milk,
+    );
+    for (const s of sides) {
+      b(
+        "capsule",
+        s * 0.138,
+        0.236,
+        stride * s * 0.088,
+        0.223,
+        0.46,
+        0.238,
+        "#344861",
+        "matte",
+        0,
+        -stride * s * 0.35,
       );
-      box(
-        0.347 * s,
-        0.81,
-        -0.05,
-        0.188,
-        0.4,
-        0.28,
+      b(
+        "sphere",
+        s * 0.138,
+        0.085,
+        stride * s * 0.151 - 0.045,
+        0.248,
+        0.177,
+        0.352,
+        "#753925",
+        "skin",
+      );
+      const reach = m.working ? 1.12 : 0.25 - stride * s * 0.46;
+      b(
+        "capsule",
+        s * 0.322,
+        0.928 - 0.215 * Math.cos(reach),
+        -0.215 * Math.sin(reach),
+        0.197,
+        0.51,
+        0.2,
         c,
-        0.2 - s * swing * 0.5 + work * 0.4,
+        "matte",
+        0,
+        reach,
       );
-      box(
-        0.347 * s,
-        0.61,
-        -0.13 + s * swing * 0.1 - work * 0.12,
-        0.158,
-        0.19,
+      b(
+        "sphere",
+        s * 0.321,
+        0.93 - 0.431 * Math.cos(reach) + 0.034 * work,
+        -0.431 * Math.sin(reach),
+        0.177,
+        0.183,
         0.19,
         skin,
+        "skin",
       );
-      box(0.12 * s, 0.91, -0.222, 0.055, 0.26, 0.045, milk);
+      head(
+        "sphere",
+        s * 0.293,
+        -0.017,
+        0.011,
+        0.121,
+        0.165,
+        0.16,
+        skin,
+        "skin",
+      );
+      head(
+        "sphere",
+        s * 0.175,
+        -0.082,
+        -0.231,
+        0.09,
+        0.054,
+        0.046,
+        "#ef8771",
+        "skin",
+      );
     }
-    box(0, 0.71, 0, 0.54, 0.66, 0.42, c);
-    box(0, 0.65, -0.23, 0.46, 0.42, 0.05, milk);
-    box(0, 0.62, -0.267, 0.24, 0.15, 0.05, c);
-    box(0, 0.65, -0.299, 0.07, 0.07, 0.015, gold, 0, 0.78);
-    box(0, 1.315, 0.035, 0.72, 0.65, 0.62, hair);
-    box(0, 1.275, -0.195, 0.625, 0.493, 0.28, skin);
-    box(-0.16, 1.5, -0.34, 0.32, 0.13, 0.07, hair);
-    box(0.11, 1.54, -0.34, 0.21, 0.1, 0.07, hair);
-    v.face(p, 1.29, -0.345, 0.138);
+    head("sphere", 0, 0, 0, 0.63, 0.592, 0.573, skin, "skin");
+    head("sphere", 0, 0.078, 0.086, 0.667, 0.555, 0.533, hair);
+    for (let k = -2; k <= 2; k++)
+      head(
+        "capsule",
+        k * 0.113,
+        0.183,
+        -0.201 + 0.024 * k * k,
+        0.147,
+        0.185,
+        0.148,
+        hair,
+        "matte",
+        -0.53 + 0.16 * k,
+      );
+    eyes(head, -0.003, -0.264, 0.112, 0.075);
+    head("sphere", 0, -0.107, -0.268, 0.071, 0.032, 0.024, "#8d4435", "skin");
     if (i === 0) {
-      box(0, 1.61, 0, 1.03, 0.09, 0.92, gold);
-      box(0, 1.745, 0, 0.69, 0.19, 0.63, "#ffda79");
-      box(0, 1.69, 0, 0.72, 0.08, 0.65, c);
-      box(0.3, 1.72, -0.358, 0.17, 0.17, 0.065, "#fffbe1", 0, 0.78);
-      box(0.3, 1.72, -0.405, 0.08, 0.08, 0.035, "#ff8339");
-    } else if (i === 1) {
-      box(0, 1.67, 0, 0.74, 0.16, 0.69, milk);
-      for (const s of [-1, 0, 1])
-        box(
-          0.25 * s,
-          1.82 - 0.06 * Math.abs(s),
-          0,
-          0.36,
-          0.25,
-          0.71,
-          "#fffdf0",
+      head("cone", 0, 0.321, 0, 0.996, 0.23, 0.986, "#e89d29");
+      head("dome", 0, 0.347, 0, 0.655, 0.276, 0.663, honey);
+      head("cylinder", 0, 0.352, 0, 0.665, 0.072, 0.67, c);
+      for (let j = 0; j < 6; j++) {
+        const a = (j * Math.PI) / 3;
+        head(
+          "leaf",
+          0.24 + 0.061 * Math.sin(a),
+          0.358 + 0.061 * Math.cos(a),
+          -0.28,
+          0.076,
+          0.123,
+          0.042,
+          milk,
+          "skin",
+          -a,
         );
-      box(0, 1.025, -0.265, 0.22, 0.095, 0.13, "#f04932");
-    } else {
-      box(0, 1.645, 0, 0.82, 0.17, 0.75, milk);
-      for (const s of [-1, 1]) {
-        box(0.357 * s, 1.71, 0, 0.195, 0.26, 0.29, "#fdf9ea", 0, -s * 0.44);
-        box(
-          0.357 * s,
-          1.715,
-          -0.155,
-          0.105,
-          0.14,
-          0.03,
-          "#ffb294",
-          0,
-          -s * 0.44,
-        );
-        box(0.355 * s, 1.36, -0.13, 0.13, 0.39, 0.32, milk);
       }
-      box(0, 1.04, 0, 0.67, 0.139, 0.57, "#fb9c3c");
-    }
-    if (m.working) {
-      const y = 0.74 + 0.06 * work;
-      if (i === 0) {
-        box(0.36, y, -0.43, 0.43, 0.27, 0.36, "#4ba9bb");
-        box(0.36, y + 0.147, -0.43, 0.34, 0.03, 0.29, "#90ecf6");
-        box(0.36, y + 0.04, -0.72, 0.09, 0.12, 0.3, "#4ba9bb", 0.28);
-        box(0.36, y + 0.08, -0.87, 0.14, 0.17, 0.07, gold);
-      } else {
-        box(0, y, -0.455, 0.88, 0.055, 0.43, "#784326");
-        for (const s of [-1, 0, 1]) {
-          box(
-            0.245 * s,
-            y + 0.095,
-            -0.46,
-            0.22,
-            0.14,
-            0.34,
-            i === 1 ? "#ed9740" : milk,
+      head("sphere", 0.24, 0.358, -0.309, 0.078, 0.08, 0.051, honey);
+      if (m.working) {
+        b(
+          "cylinder",
+          0,
+          0.753 + work * 0.04,
+          -0.447,
+          0.432,
+          0.32,
+          0.36,
+          "#41bcb8",
+          "gloss",
+        );
+        b(
+          "cone",
+          0.279,
+          0.796 + work * 0.04,
+          -0.452,
+          0.19,
+          0.474,
+          0.18,
+          "#70cbd0",
+          "skin",
+          -0.93,
+        );
+        b(
+          "torus",
+          -0.236,
+          0.826 + work * 0.04,
+          -0.441,
+          0.299,
+          0.296,
+          0.34,
+          "#297e8c",
+          "gloss",
+        );
+      }
+    } else if (i === 1) {
+      head("cylinder", 0, 0.323, 0, 0.69, 0.229, 0.649, milk);
+      for (const s of sides)
+        for (const z of sides)
+          head(
+            "sphere",
+            s * 0.164,
+            0.475 + 0.035 * s * z,
+            z * 0.129,
+            0.47,
+            0.378,
+            0.419,
+            "#fff9ee",
           );
-          box(
-            0.245 * s,
-            y + 0.172,
-            -0.46,
-            0.1,
-            0.03,
-            0.22,
-            i === 1 ? "#ffe298" : "#72b9c6",
+      for (const s of sides)
+        b(
+          "cone",
+          0.078 * s,
+          0.978,
+          -0.271,
+          0.147,
+          0.171,
+          0.095,
+          honey,
+          "skin",
+          1.571 * s,
+        );
+      if (m.working) {
+        b(
+          "box",
+          0,
+          0.733 + work * 0.04,
+          -0.505,
+          0.781,
+          0.059,
+          0.406,
+          "#925434",
+        );
+        for (let j = -1; j <= 1; j++) {
+          b(
+            "capsule",
+            j * 0.222,
+            0.855 + work * 0.04,
+            -0.509,
+            0.18,
+            0.413,
+            0.206,
+            "#dc761f",
+            "skin",
+            0,
+            1.42,
           );
+          for (const s of sides)
+            b(
+              "sphere",
+              j * 0.222,
+              0.947 + work * 0.04,
+              -0.53 + 0.069 * s,
+              0.128,
+              0.033,
+              0.051,
+              "#ffcb63",
+              "skin",
+              0.2,
+            );
         }
       }
-    }
-    if (g.town.active === i)
-      box(
+    } else {
+      b(
+        "torus",
         0,
-        2.24 + 0.07 * Math.sin(t * 3),
+        1.013,
+        -0.015,
+        0.699,
+        0.681,
+        0.81,
+        "#fc6c4c",
+        "matte",
         0,
-        0.19,
-        0.19,
-        0.17,
-        gold,
-        0,
-        0.785,
+        1.571,
       );
+      head("dome", 0, 0.327, 0, 0.782, 0.337, 0.747, "#ffe7ad");
+      for (const s of sides) {
+        head(
+          "capsule",
+          s * 0.336,
+          0.1,
+          0,
+          0.204,
+          0.51,
+          0.285,
+          milk,
+          "matte",
+          s * 0.18,
+        );
+        head(
+          "leaf",
+          s * 0.351,
+          0.083,
+          -0.141,
+          0.104,
+          0.313,
+          0.052,
+          "#fbac96",
+          "skin",
+          s * 0.18,
+        );
+      }
+      if (m.working) {
+        b(
+          "skirt",
+          0,
+          0.743 + work * 0.033,
+          -0.467,
+          0.49,
+          0.257,
+          0.607,
+          "#a86432",
+          "matte",
+          Math.PI,
+        );
+        b(
+          "torus",
+          0,
+          0.833 + work * 0.033,
+          -0.467,
+          0.634,
+          0.632,
+          0.388,
+          honey,
+          "matte",
+          0,
+          1.571,
+        );
+        for (let j = -1; j <= 1; j++)
+          b(
+            "sphere",
+            j * 0.15,
+            0.912 + (j === 0 ? 0.115 : 0) + work * 0.033,
+            -0.468,
+            0.239,
+            0.24,
+            0.238,
+            ["#60cabe", milk, "#ff877d"][j + 1],
+          );
+      }
+    }
   }
 }

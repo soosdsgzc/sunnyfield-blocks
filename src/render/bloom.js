@@ -1,3 +1,5 @@
+import { mountLens, focusPrelude, focusFragment } from "./lens.js";
+import { TOY } from "./performance.js";
 import * as T from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
@@ -9,8 +11,13 @@ import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 // reserved for emitters. A white wall or a white cloud cannot bloom by itself.
 class LampBloom extends UnrealBloomPass {
   constructor(high) {
-    super(new T.Vector2(64, 64), high ? 0.3 : 0.25, 0.51, 0.9);
-    this.levels = high ? 3 : 2;
+    super(
+      new T.Vector2(64, 64),
+      high ? 0.34 : 0.25,
+      high ? 0.58 : 0.51,
+      high ? 0.85 : 0.9,
+    );
+    this.levels = TOY[high ? "high" : "medium"].bloom;
     this.quad = new FullScreenQuad();
     const filter = this.materialHighPassFilter;
     filter.fragmentShader = filter.fragmentShader.replace(
@@ -51,7 +58,8 @@ class LampBloom extends UnrealBloomPass {
     }
   }
   attach(out) {
-    let decl = "",
+    out.uniforms.tiltStep = { value: new T.Vector2() };
+    let decl = focusPrelude + "uniform vec2 tiltStep;\n",
       mix = "";
     for (let i = 0; i < this.levels; i++) {
       const name = "bloomMap" + i;
@@ -69,12 +77,20 @@ class LampBloom extends UnrealBloomPass {
       .replace("void main()", decl + "void main()")
       .replace(
         "// tone mapping",
-        mix +
+        focusFragment +
+          mix +
           `
     vec2 edge=vUv-.5;
     gl_FragColor.rgb*=1.-.068*smoothstep(.08,.53,dot(edge,edge));
     gl_FragColor.a=1.;
     // tone mapping`,
+      )
+      .replace(
+        "// color space",
+        `
+      float luma=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
+      gl_FragColor.rgb=clamp(mix(vec3(luma),gl_FragColor.rgb,1.06),0.,1.);
+      // color space`,
       );
   }
   dispose() {
@@ -107,7 +123,10 @@ export function resizeLighting(v) {
     // OutputPass writes directly to the canvas. Never rotate the multisampled
     // scene buffer with the unused scratch target on alternate frames.
     out.needsSwap = false;
+    mountLens(fx, out);
     glow.attach(out);
+    fx.tilt = out.uniforms.tiltStep;
+    fx.radius = TOY[tier].tilt;
     fx.addPass(new RenderPass(v.scene, v.camera));
     fx.addPass(glow);
     fx.addPass(out);
@@ -132,4 +151,14 @@ export function emitters(v) {
     blendDstAlpha: T.OneFactor,
     blendAlpha: 0,
   });
+}
+export function emissiveBloom(material) {
+  material.userData.emissiveBloom = true;
+  material.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      "#include <opaque_fragment>\ngl_FragColor.a=2.;",
+    );
+  };
+  return material;
 }

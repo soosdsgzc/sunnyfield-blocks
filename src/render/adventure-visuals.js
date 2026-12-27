@@ -1,3 +1,4 @@
+import { wanderer } from "./wanderers.js";
 import { drawResidents } from "./residents.js";
 import { renderChallenges } from "./challenge-models.js";
 import * as THREE from "three";
@@ -121,194 +122,15 @@ export class AdventureVisuals {
       )
         continue;
       const d = CREATURES[m.kind],
-        wind = m.state === "windup",
-        phase = t * (m.state === "chase" ? 10 : 5),
-        stride = m.moving ? Math.sin(phase) * 0.16 : 0,
-        bob = m.moving
-          ? Math.abs(Math.sin(phase)) * 0.055
-          : Math.sin(t * 2 + m.x) * 0.015,
-        p = { ...m, y: m.y + bob - (wind ? 0.06 : 0) };
-      if (m.kind === "puff") {
-        this.cube(p, 0, 0.45, 0, 0.78, 0.68, 0.7, "#8bd7ce");
-        this.cube(p, 0, 0.37, -0.34, 0.55, 0.42, 0.1, "#e1f5e5");
-        for (const s of [-1, 1]) {
-          this.cube(
-            p,
-            s * 0.28,
-            0.84,
-            0.03,
-            0.17,
-            0.28,
-            0.15,
-            "#8bd7ce",
-            0,
-            s * 0.12,
-          );
-          this.cube(p, s * 0.28, 0.85, -0.053, 0.09, 0.16, 0.03, "#fff4d7");
-          this.cube(
-            p,
-            s * 0.23,
-            0.1,
-            0,
-            0.22,
-            0.16,
-            0.38,
-            "#61b8b1",
-            stride * s,
-          );
-        }
-        this.face(p, 0.54, -0.405, 0.16);
-        this.cube(p, -0.25, 0.38, -0.4, 0.1, 0.045, 0.03, "#edb7a0");
-        this.cube(p, 0.25, 0.38, -0.4, 0.1, 0.045, 0.03, "#edb7a0");
-      } else if (["bramble", "tuft", "jelly"].includes(m.kind)) {
-        if (m.kind === "tuft")
-          for (const s of [-1, 1])
-            this.cube(
-              p,
-              0.24 * s,
-              0.93,
-              0,
-              0.16,
-              0.39,
-              0.2,
-              d.color,
-              0,
-              -s * 0.24,
-            );
-        if (m.kind === "jelly")
-          this.cube(p, 0, 0.87, 0, 0.28, 0.27, 0.28, "#ffe987");
-        this.cube(p, 0, 0.49, 0, 0.77, 0.74, 0.74, d.color, wind ? -0.12 : 0);
-        this.cube(p, 0, 0.4, -0.39, 0.54, 0.38, 0.06, "#fff4d7");
-        for (const s of [-1, 1]) {
-          this.cube(
-            p,
-            s * 0.25,
-            0.1,
-            -0.02,
-            0.24,
-            0.17,
-            0.35,
-            "#a97b51",
-            stride * s,
-          );
-          this.cube(
-            p,
-            s * 0.44,
-            0.52,
-            0.02,
-            0.18,
-            0.23,
-            0.18,
-            "#b48a5c",
-            0,
-            s * 0.7,
-          );
-          this.cube(
-            p,
-            s * 0.28,
-            0.91,
-            0.08,
-            0.2,
-            0.26,
-            0.19,
-            "#b48a5c",
-            0,
-            s * 0.45,
-          );
-        }
-        this.cube(p, 0, 0.94, 0.1, 0.21, 0.23, 0.22, "#83bd55", 0, 0.35);
-        this.face(p, 0.58, -0.43, 0.16);
-        for (const s of [-1, 1])
-          this.cube(
-            p,
-            s * 0.16,
-            0.71,
-            -0.425,
-            0.15,
-            0.037,
-            0.035,
-            "#806044",
-            0,
-            s * -0.2,
-          );
-      } else {
-        const tiny = m.kind === "sprout",
-          k = tiny ? 0.72 : 1;
-        const emit = (x, y, z, sx, sy, sz, c, rx = 0, rz = 0) =>
-            this.cube(
-              p,
-              x * k,
-              y * k,
-              z * k,
-              sx * k,
-              sy * k,
-              sz * k,
-              c,
-              rx,
-              rz,
-            ),
-          body = tiny ? "#83bd55" : "#b48a5c",
-          trim = tiny ? "#c5db80" : "#779569";
-        emit(0, 0.92, 0, 0.49, 0.62, 0.32, body);
-        emit(0, 0.95, -0.18, 0.3, 0.33, 0.05, trim);
-        emit(0, 0.98, -0.22, 0.11, 0.11, 0.04, "#f2b849", 0, 0.78);
-        emit(0, 1.5, 0, 0.61, 0.53, 0.49, body);
-        emit(0, 1.71, 0, 0.63, 0.16, 0.51, trim);
-        for (const s of [-1, 1]) {
-          emit(s * 0.14, 0.29, -stride * s, 0.21, 0.5, 0.27, body, stride * s);
-          emit(s * 0.14, 0.09, -0.06 - stride * s, 0.27, 0.18, 0.36, trim);
-          emit(
-            s * 0.39,
-            1.01,
-            wind ? -0.22 : stride * s,
-            0.23,
-            0.56,
-            0.27,
-            body,
-            wind ? -1 : stride * -s,
-          );
-          emit(
-            s * 0.39,
-            0.69,
-            wind ? -0.35 : stride * s,
-            0.28,
-            0.24,
-            0.31,
-            tiny ? "#c5db80" : "#a0aaa4",
-          );
-          emit(s * 0.16, 1.52, -0.26, 0.075, 0.1, 0.04, "#354a4b");
-          emit(s * 0.16 - 0.014, 1.55, -0.286, 0.024, 0.03, 0.014, "#fff4d7");
-          emit(
-            s * 0.16,
-            1.65,
-            -0.27,
-            0.16,
-            0.033,
-            0.025,
-            trim,
-            0,
-            tiny ? 0 : s * -0.18,
-          );
-        }
-        emit(0, 1.37, -0.26, 0.13, 0.035, 0.03, "#806044");
-        if (tiny) {
-          emit(-0.13, 1.94, 0, 0.37, 0.12, 0.21, "#83bd55", 0, -0.35);
-          emit(0.16, 1.9, 0, 0.37, 0.12, 0.21, "#b8ce67", 0, 0.3);
-        } else {
-          for (const s of [-1, 1]) {
-            emit(s * 0.24, 0.85, -0.19, 0.035, 0.35, 0.03, "#806044");
-            emit(s * 0.25, 1.51, -0.25, 0.026, 0.21, 0.02, "#806044");
-          }
-          emit(0.25, 1.78, 0.13, 0.3, 0.09, 0.26, "#83bd55");
-        }
-      }
+        wind = m.state === "windup";
+      wanderer(this, m, t);
       const selected = game.inspection?.entity.ref === m;
       if (wind || m.state === "alert" || selected) {
         this.d.position.set(m.x, m.y + 0.025, m.z);
         this.d.rotation.set(-Math.PI / 2, 0, 0);
         const size = wind
           ? 0.5 + Math.min(1, m.stateTime / d.windup) * 0.5
-          : 0.62;
+          : 0.62 + (selected ? 0.024 * Math.sin(t * 4.2) : 0);
         this.d.scale.set(size, size, size);
         this.d.updateMatrix();
         this.rings.setMatrixAt(rings, this.d.matrix);

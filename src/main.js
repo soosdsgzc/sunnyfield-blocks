@@ -596,6 +596,9 @@ async function init() {
     atlas: () => showBook("atlas", openAtlas),
     plans: () => showBook("plans", openPlans),
     journal: openJournal,
+    foldTask: (collapsed) => {
+      if (state === "playing") ui.foldTask(collapsed);
+    },
     view: () => changeView(),
     eat: () => {
       if (state === "playing") game.eat();
@@ -874,6 +877,8 @@ function frame(now) {
   wayfinder.update(now, state === "playing");
   visuals.navigation(game.navigation, state === "playing");
   ui.navigation(game.navigation);
+  visuals.sculpt.begin(visuals.quality);
+  visuals.contacts.begin(game, visuals.quality);
   visuals.adventure.update(game, game.elapsed);
   visuals.weatherEnabled = settings.weather;
   visuals.storyGame = game;

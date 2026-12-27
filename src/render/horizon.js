@@ -1,60 +1,14 @@
 import * as T from "three";
-import { hash } from "../data/index.js";
+import { bakePuffs } from "./marzipan-sky.js";
 
-// Once per renderer. A cylindrical strip of stair-stepped, overlapping cloud
-// lobes gives a distant layer behind the nearby drifting voxel clouds.
+// Once per renderer. A cylindrical strip of smooth, overlapping cloud
+// lobes gives a distant layer behind the nearby drifting clay clouds.
 export function skyDetails() {
   const canvas = document.createElement("canvas");
-  const width = (canvas.width = 2048),
-    height = (canvas.height = 256);
+  const width = (canvas.width = 4096),
+    height = (canvas.height = 644);
   const c = canvas.getContext("2d");
-  function puff(x, y, w, h, shade) {
-    for (let s = -1; s <= 1; s++) {
-      const left = Math.floor(x - w * 0.5) + width * s;
-      for (let j = 0; j < h; j += 2) {
-        const edge =
-          Math.floor(
-            ((1 - Math.sqrt(Math.max(0, 1 - (1 - (j + 1) / h) ** 3))) *
-              w *
-              0.42) /
-              3,
-          ) * 3;
-        c.fillStyle =
-          j < 3
-            ? "#fffef4"
-            : j < h * 0.58
-              ? "#f4fbff"
-              : j < h * 0.8
-                ? "#dcefff"
-                : shade;
-        c.fillRect(left + edge, y - h + j, w - edge * 2, 2);
-      }
-    }
-  }
-  for (let i = 0; i < 21; i++) {
-    const x = (width * (i + hash(i, 8) * 0.64)) / 21,
-      y = height - 28 - Math.floor(hash(i, 6) * 89);
-    const size = 17 + Math.floor(hash(i, 7) * 30);
-    puff(x, y, Math.round(size * 2.9), 8, "#b6dcf8");
-    for (let j = -2; j <= 2; j++) {
-      const h =
-        2 *
-        Math.round(
-          (size *
-            (1 - 0.23 * Math.abs(j + hash(i, 16) - 0.5)) *
-            (0.38 + hash(j, i) * 0.52)) /
-            2,
-        );
-      puff(
-        x + j * size * 0.44,
-        y - 4 - Math.round(hash(j, i + 4) * 4),
-        Math.round(1.22 * size),
-        h,
-        "#cbe6ff",
-      );
-    }
-    puff(x + size * 1.4, y + 6, Math.round(0.6 * size), 4, "#dcefff");
-  }
+  bakePuffs(c, width, height);
   const band = new T.CanvasTexture(canvas);
   band.wrapS = T.RepeatWrapping;
   band.magFilter = T.LinearFilter;
@@ -74,7 +28,7 @@ uniform float skyTime,rainbow;
 uniform vec4 air;
 void main(){
  vec3 d=normalize(vP);
- float h=smoothstep(-.07,.51,d.y);
+ float h=pow(smoothstep(-.03,.56,d.y),.76);
  vec3 sky=mix(bottom,top,h);
  float day=air.x,evening=air.y,night=air.z,clearAir=air.w;
  float toward=max(0.,dot(d,orb)), lunar=max(0.,dot(d,normalize(vec3(-orb.xy,orb.z))));
@@ -82,10 +36,12 @@ void main(){
              +vec3(.10,.20,.34)*night*(pow(lunar,38.)*.34+pow(lunar,320.)*.55));
  if(d.y>.01 && clearAir>.01){
    float az=atan(d.x,-d.z)*.159155+.5;
+   float wash=day*clearAir*smoothstep(-.79,.74,d.x*orb.x*1.56)*(1.-smoothstep(.07,.66,d.y));
+   sky=mix(sky,sky*vec3(1.46,1.225,.996)+vec3(.116,.061,.025),.75*wash);
    vec4 cloud=texture2D(band,vec2(az+skyTime*.0012,d.y*.89));
-   vec3 tint=mix(vec3(1.27,1.18,1.04),vec3(1.46,.52,.26),evening);
+   vec3 tint=mix(vec3(2.49,1.862,1.297),vec3(1.46,.52,.26),evening);
    tint=mix(tint,vec3(.065,.092,.18),night);
-   sky=mix(sky,pow(cloud.rgb,vec3(2.4))*tint,cloud.a*.87*clearAir*smoothstep(.01,.14,d.y));
+   sky=mix(sky,pow(cloud.rgb,vec3(2.4))*tint,cloud.a*.954*clearAir*smoothstep(.025,.161,d.y));
    if(rainbow>0.){
      float r=(length(vec2(d.x+.49,d.y+.056))-.46)*14.;
      vec3 hue=.5+.5*cos(6.28*(r*.72+vec3(.2,.5,.78)));
@@ -102,6 +58,8 @@ void main(){
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`;
+const ember = new T.Color("#ffaf74"),
+  moonlight = new T.Color("#627bbe");
 export function daylight(v, g, dt, menu) {
   if (!g) return;
   const u = v.skyUniforms,
@@ -129,9 +87,15 @@ export function daylight(v, g, dt, menu) {
         T.MathUtils.smoothstep(v.arcEnd - t, 0, 7) *
         T.MathUtils.smoothstep(t - v.arcEnd + 43, 0, 1.8)
       : 0;
-  v.clouds.material.emissive
-    .setRGB(0.2, 0.25, 0.34)
-    .multiplyScalar((1 - u.air.value.z) * 0.82 + 0.04);
+  // Tint after the weather mix. Use a dim blue fill at night, never an
+  // additive bloom tag (the cloud remains semi-transparent).
+  const clay = v.clouds.material,
+    air = u.air.value;
+  clay.color.lerp(ember, air.y * 0.85).lerp(moonlight, air.z * 0.85);
+  clay.emissive
+    .copy(clay.color)
+    .multiplyScalar((0.36 - 0.295 * air.z) * (1 - 0.55 * cloud));
+  clay.opacity = 0.91 * (1 - (v.subsurface || 0)) * (1 - 0.26 * cloud);
   v.stars.material.opacity *= clear;
   if (v.dipped) {
     v.sunOrb.visible = false;

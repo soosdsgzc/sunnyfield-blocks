@@ -1,24 +1,70 @@
+import { blooms } from "./florets.js";
+import { veneerShader } from "./velour.js";
 import { atmosphere } from "./weather.js";
 import { nightLight, skyColors } from "./lighting.js";
 import { patchEditMask } from "./edit-mask.js";
 import * as THREE from "three";
 export function atlasMaterial(atlas, opts = {}, wave = false) {
-  const material = new THREE.MeshLambertMaterial({
+  const material = new THREE.MeshStandardMaterial({
+    roughness: 0.79,
+    metalness: 0,
     map: atlas.texture,
     vertexColors: true,
     alphaTest: 0.35,
     alphaToCoverage: true,
     ...opts,
   });
-  patchAtlas(material, wave);
+  patchAtlas(material, wave, true, atlas);
   return material;
 }
-export function patchAtlas(material, wave = false, clipEdits = true) {
+export function patchAtlas(
+  material,
+  wave = false,
+  clipEdits = true,
+  atlas = null,
+) {
   material.defaultAttributeValues = { hydro: [0, 0] };
   const time = { value: 0 };
   material.userData.time = time;
   material.onBeforeCompile = (s) => {
     if (clipEdits) patchEditMask(s);
+    if (atlas?.relief) {
+      s.uniforms.reliefMap = { value: atlas.relief };
+      s.uniforms.reliefRange = atlas.range;
+      s.fragmentShader =
+        "uniform sampler2D reliefMap; uniform float reliefRange;\n" +
+        s.fragmentShader.replace(
+          "#include <normal_fragment_maps>",
+          `
+ #include <normal_fragment_maps>
+ vec3 rx=dFdx(-vViewPosition),ry=dFdy(-vViewPosition);
+ vec2 ux=dFdx(vMapUv),uy=dFdy(vMapUv);
+ float dist=length(sunnyRay);
+ vec3 sculptN=normal;
+ float sculptGain=0.;
+ if(dist<reliefRange){
+  vec2 at=vec2((mod(vSunnyTile,16.)*32.+8.+fract(vMapUv.x)*16.)/512.,1.-(floor(vSunnyTile/16.)*32.+8.+(1.-fract(vMapUv.y))*16.)/256.);
+  vec2 d=vec2(.03125,.0625);
+  vec3 tilt=textureGrad(reliefMap,at,ux*d,uy*d).xyz*255.-128.;
+  vec3 tu=cross(ry,normal),tv=cross(normal,rx);
+  vec3 U=tu*ux.x+tv*uy.x,V=tu*ux.y+tv*uy.y;
+  float scale=inversesqrt(max(1.e-12,max(dot(U,U),dot(V,V))));
+  // Share this single sample between direct light and the tiny satin glint.
+  sculptGain=(1.-smoothstep(.5*reliefRange,reliefRange,dist))*smoothstep(.15,3.,length(tilt.xy));
+  sculptN=normalize(normal*max(tilt.z,1.)+(U*tilt.x+V*tilt.y)*scale);
+  normal=normalize(mix(normal,sculptN,.82*sculptGain));
+ }`,
+        );
+    }
+    // r187 adds diffuse IBL to Lambert and Phong too. The terrain already
+    // receives a full hemisphere fill. Keep only a hint of sky bounce here.
+    s.fragmentShader = s.fragmentShader.replace(
+      "#include <lights_fragment_maps>",
+      THREE.ShaderChunk.lights_fragment_maps.replace(
+        "getIBLIrradiance( geometryNormal )",
+        "0.16 * getIBLIrradiance( geometryNormal )",
+      ),
+    );
     s.uniforms.sunnyTime = time;
     s.uniforms.airState = atmosphere;
     s.uniforms.sunnyNight = nightLight;
@@ -60,8 +106,8 @@ export function patchAtlas(material, wave = false, clipEdits = true) {
             float worldY=cameraPosition.y+sunnyRay.y;
             float valley=1.-smoothstep(69.,89.,worldY);
             float fogRange=rangeToEye*mix(.925,1.045,valley);
-            float lightMist=.085+valley*(.105+.16*landLight.y);
-            float fade=mix(smoothstep(fogNear,fogFar,fogRange),smoothstep(2.,fogFar,rangeToEye),lightMist);
+            float lightMist=.03+valley*(.055+.11*landLight.y);
+            float fade=mix(smoothstep(fogNear,fogFar,fogRange),smoothstep(22.,fogFar,rangeToEye),lightMist);
             fade=max(fade,smoothstep(fogFar*.87,fogFar,rangeToEye));
             gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,fade);
           }
@@ -73,6 +119,19 @@ export function patchAtlas(material, wave = false, clipEdits = true) {
       s.vertexShader = s.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
+ // Break up the repeated diagonals in a ripe field. Rotate about
+ // the root within the same block, including the depth pass.
+ if(abs(tile-42.)<.1){
+   vec2 center=floor(position.xz)+.5;
+   float seed=fract(52.982*fract(dot(center,vec2(.06711,.00584))));
+   float a=seed*1.57;
+   float c=cos(a), s=sin(a);
+   vec2 bend=mat2(c,-s,s,c)*(position.xz-center)*.784;
+   float tip=fract(position.y);
+   transformed.xz=center+bend+vec2(.041,-.03)*sin(seed*75.3);
+   transformed.x+=airState.z*tip*.039*sin(1.1*center.x+center.y+sunnyTime*2.4);
+   transformed.y+=tip*(.052-.129*fract(seed*51.74));
+ }
  if(tile>=35.9&&tile<=37.1){transformed.x+=airState.z*(.025+.04*airState.x)*sin(position.x*1.1+position.z+sunnyTime*2.4)*uv.y;}`,
       );
     if (wave)
@@ -95,11 +154,12 @@ export function patchAtlas(material, wave = false, clipEdits = true) {
       if(abs(vSunnyTile-71.0)<.1)totalEmissiveRadiance+=vec3(.12,.5,.65);
       if(abs(vSunnyTile-72.0)<.1)totalEmissiveRadiance+=vec3(.6,.37,.10);
       if(abs(vSunnyTile-18.0)<.1 || abs(vSunnyTile-118.5)<.6) {
+        float duskGlow=max(sunnyNight,landLight.y*.65);
         // Warm the pane, leaving enough transparency to see through it.
         vec2 pane=abs(fract(vMapUv)-.5);
         float edge=smoothstep(.28,.48,max(pane.x,pane.y));
-        totalEmissiveRadiance+=vec3(1.0,.47,.105)*sunnyNight*(1.63+.62*edge);
-        diffuseColor.a=mix(diffuseColor.a,max(diffuseColor.a,.37+.19*edge),sunnyNight);
+        totalEmissiveRadiance+=vec3(1.0,.47,.105)*duskGlow*(1.63+.62*edge);
+        diffuseColor.a=mix(diffuseColor.a,max(diffuseColor.a,.37+.19*edge),duskGlow);
       }
     `,
     );
@@ -122,14 +182,14 @@ export function patchAtlas(material, wave = false, clipEdits = true) {
  float glint=pow(max(0.,dot(bounce,sunOrbDir)),105.);
  float fleck=smoothstep(1.62,1.97,a+b)*smoothstep(-.6,.3,c);
  float deep=smoothstep(.7,3.15,waterInfo.x);
- vec3 lake=mix(vec3(.025,.46,.39),vec3(.001,.092,.228),deep);
- outgoingLight=mix(outgoingLight*.09+lake*(.065+.65*landLight.x),airColor,.026+.51*fresnel);
+ vec3 lake=mix(vec3(.055,.56,.50),vec3(.01,.16,.30),deep);
+ outgoingLight=mix(outgoingLight*.09+lake*(.065+.65*landLight.x),airColor,.035+.57*fresnel);
  outgoingLight+=vec3(1.,.82,.52)*glint*landLight.w*2.6+vec3(.13,.32,.38)*fleck*(.2+landLight.x);
  if(cascade>.7){
  float lace=sin(dot(pool,vec2(7.4))+sin(editCellPosition.y*1.17+sunnyTime*4.));
  outgoingLight+=vec3(.42,.59,.66)*smoothstep(.48,.97,lace)*(.25+.75*landLight.x);
  }
- diffuseColor.a=clamp(.39+.41*deep+.33*fresnel+.12*fleck,.38,.94);
+ diffuseColor.a=clamp(.395+.395*deep+.37*fresnel+.12*fleck,.38,.94);
  if(waterInfo.y>.5 && cascade<.2){
   vec2 u=fract(pool);
   vec4 flags=mod(floor((waterInfo.y+.1)/vec4(1.,2.,4.,8.)),2.);
@@ -163,16 +223,16 @@ export function patchAtlas(material, wave = false, clipEdits = true) {
    float t=sunnyTime*.83;
    float net=sin(ca.x*3.7+sin(ca.y*4.1+t))+cos(ca.y*3.5+sin(ca.x*2.7-t));
    float net2=sin(ca.y*5.4+t+cos(ca.x*3.1-t))+cos(ca.x*4.7-t*.64);
-   float lines=1.-smoothstep(.01,.22,abs(net+.24*net2));
+   float lines=1.-smoothstep(.015,.19,abs(net+.24*net2));
    lines+=.48*(1.-smoothstep(.0,.18,abs(net2)));
-   outgoingLight+=vec3(.2,.39,.34)*lines*landLight.x*waterSun*exp(-.24*waterInfo.x)*(.18+.82*abs(dot(normal,viewMatrix[1].xyz)));
+   outgoingLight+=mix(vec3(.201,.454,.372),vec3(.115,.23,.185),smoothstep(1.,1.6,waterInfo.x))*lines*landLight.x*waterSun*exp(-.24*waterInfo.x)*(.18+.82*abs(dot(normal,viewMatrix[1].xyz)));
  }
  // A small analytic specular lobe keeps the existing AO and shadow pass.
  float id=floor(vSunnyTile+.5);
  bool ore=(id>=15.&&id<=17.)||(id>=84.&&id<=88.);
- bool stone=id==3.||id==4.||id==20.||id==21.||id==82.|| (id>=120.&&id<=122.);
+ bool stone=id==3.||id==4.||id==20.||id==21.||id==82.||id==94.||id==95.||id==97.||id==99.|| (id>=120.&&id<=122.);
  bool snow=id==64.;
- bool plant=foliage||id==36.||id==37.||id==38.||id==39.||id==89.;
+ bool plant=foliage||id==42.||id==36.||id==37.||id==38.||id==39.||id==89.;
  float daylight=landLight.x*landLight.w;
  vec3 V=normalize(-sunnyRay);
  vec3 N=normalize(normal*mat3(viewMatrix));
@@ -188,7 +248,20 @@ export function patchAtlas(material, wave = false, clipEdits = true) {
    float grain=fract(52.982*fract(dot(pixel,vec3(.06711,.01752,.00584))));
    float fade=1.-smoothstep(5.,23.,length(sunnyRay));
    vec3 grainN=vec3(grain-.5,fract(grain*7.)-.5,fract(grain*13.)-.5);
-   vec3 micro=normalize(N+grainN*(stone||ore||snow?.17:.039)*fade);
+   vec3 micro=normalize(N+grainN*(stone||ore||snow?.135:.039)*fade);
+   ${
+     atlas?.relief
+       ? `
+    if(sculptGain>.001) {
+      vec3 bumpN=normalize(sculptN*mat3(viewMatrix));
+      float bumpShade=mix(1.,mix(.78,1.20,clamp(dot(bumpN,sunOrbDir)*.5+.5,0.,1.)),sculptGain*daylight);
+      outgoingLight*=bumpShade;
+      micro=normalize(mix(micro,bumpN,.65*sculptGain));
+      bool timber=(id>=9.&&id<=12.)||id==75.||id==76.||id==98.||id==123.;
+      if(timber||stone)roughness=mix(roughness,timber?.56:.50,sculptGain*(1.-wet));
+    }`
+       : ""
+   }
    vec3 H=normalize(sunOrbDir+V);
    float nh=clamp(dot(micro,H),0.,1.);
    float shine=pow(nh,mix(115.,10.,roughness));
@@ -204,10 +277,15 @@ export function patchAtlas(material, wave = false, clipEdits = true) {
  }`
  }
  #include <opaque_fragment>
+ ${
+   material.transparent
+     ? ""
+     : `if(abs(vSunnyTile-96.)<.1||abs(vSunnyTile-100.)<.1||abs(vSunnyTile-102.)<.1) gl_FragColor.a=2.;
  if(abs(vSunnyTile-34.)<.1 && fract(vMapUv.y)>.65) gl_FragColor.a=2.;
  if(abs(vSunnyTile-71.)<.1||abs(vSunnyTile-72.)<.1||abs(vSunnyTile-81.)<.1||abs(vSunnyTile-83.)<.1||abs(vSunnyTile-126.)<.1){
    gl_FragColor.a=2.;
    gl_FragColor.rgb+=totalEmissiveRadiance*(.6+1.75*sunnyNight);
+ }`
  }`,
       );
     s.fragmentShader = s.fragmentShader.replace(
@@ -217,9 +295,13 @@ export function patchAtlas(material, wave = false, clipEdits = true) {
         "textureGrad(map, vec2((mod(vSunnyTile,16.0)*32.0+8.0+fract(vMapUv.x)*16.0)/512.0,1.0-(floor(vSunnyTile/16.0)*32.0+8.0+(1.0-fract(vMapUv.y))*16.0)/256.0),dFdx(vMapUv)*vec2(16.0/512.0,-16.0/256.0),dFdy(vMapUv)*vec2(16.0/512.0,-16.0/256.0))",
       ),
     );
+    if (!wave && !material.transparent && clipEdits) blooms(s);
+    veneerShader(s, wave, !!atlas?.relief);
   };
   material.customProgramCacheKey = () =>
     (wave ? "sunny-atlas-water-v2" : "sunny-atlas-v2") +
-    (clipEdits ? "-mask" : "-preview");
+    (clipEdits ? "-mask" : "-preview") +
+    (material.transparent ? "-clear" : "-solid") +
+    (atlas?.relief ? "-relief" : "");
   return material;
 }

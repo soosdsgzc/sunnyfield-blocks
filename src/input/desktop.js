@@ -72,6 +72,19 @@ export class DesktopInput {
         return;
       }
       if (!this.active) return;
+      // With pointer lock the cursor can't reach the task card. Leave browser zoom intact.
+      if (
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        ["Minus", "Equal", "NumpadSubtract", "NumpadAdd"].includes(e.code)
+      ) {
+        if (!e.repeat)
+          handlers.foldTask?.(
+            e.code === "Minus" || e.code === "NumpadSubtract",
+          );
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.code === "KeyW") {
         e.preventDefault();
         if (e.metaKey) return;

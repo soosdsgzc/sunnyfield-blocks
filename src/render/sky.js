@@ -95,13 +95,13 @@ export const skyMethods = {
     this.hemi.intensity = legacyCave ? 0.95 : 0.35 + day * 0.82;
     this.hemi.color
       .set("#9ac1ee")
-      .lerp(new THREE.Color("#b8dff8"), Math.min(1, day * 3));
+      .lerp(new THREE.Color("#9fd4ff"), Math.min(1, day * 3));
     this.hemi.groundColor
       .set("#596278")
-      .lerp(new THREE.Color("#746e52"), Math.min(1, day * 3));
-    this.sun.intensity = 0.24 + day * 2.48;
+      .lerp(new THREE.Color("#8c7956"), Math.min(1, day * 3));
+    this.sun.intensity = 0.24 + day * 2.68;
     this.sun.color
-      .set("#fff0c8")
+      .set("#ffe6b3")
       .lerp(new THREE.Color("#7ba6d6"), night)
       .lerp(new THREE.Color("#ff9d5c"), sunset * 0.88);
     if (modern) {
@@ -145,57 +145,67 @@ export const skyMethods = {
       );
     this.sunOrb.lookAt(this.camera.position);
     this.moon.lookAt(this.camera.position);
-    for (let i = 0; i < 60; i++) {
-      const group = Math.floor(i / 5),
-        part = i % 5,
-        x =
-          ((((hash(group, 5) * 170 + this.elapsed * 0.3 - p.x + 85) % 170) +
-            170) %
-            170) -
-          85 +
-          p.x,
-        z =
-          ((((hash(group, 6) * 170 - p.z + 85) % 170) + 170) % 170) - 85 + p.z;
-      this.dummy.position.set(
-        x + (part - 2) * 2.65,
-        47 +
+    // Cull whole puffs outside the camera. Five overlapping lobes share a
+    // drift anchor so they never separate at the edge of the wrap interval.
+    const bank = snow * THREE.MathUtils.smoothstep(p.y, 97, 111);
+    this.camera.updateMatrixWorld();
+    this.cloudView.setFromProjectionMatrix(
+      this.cloudProjection.multiplyMatrices(
+        this.camera.projectionMatrix,
+        this.camera.matrixWorldInverse,
+      ),
+    );
+    const mesh = this.clouds,
+      part = this.dummy,
+      sphere = this.cloudBound;
+    let count = 0;
+    part.rotation.set(0, 0, 0);
+    for (let group = 0; group < (bank > 0.015 ? 36 : 12); group++) {
+      const ridge = group >= 12,
+        span = ridge ? 144 : 170;
+      const wrap = (n) => THREE.MathUtils.euclideanModulo(n, span) - span * 0.5;
+      const x =
+        p.x +
+        wrap(
+          hash(group, ridge ? 21 : 5) * span +
+            this.elapsed * (ridge ? 0.21 : 0.3) -
+            p.x +
+            (ridge ? 0 : 85),
+        );
+      const z =
+        p.z + wrap(hash(group, ridge ? 31 : 6) * span - p.z + (ridge ? 0 : 85));
+      const y = ridge
+        ? 90 + hash(group, 11) * 6
+        : 47 +
           (this.lift || 0) +
           hash(group, 7) * 8 +
-          (part === 2 ? 1.75 : part % 2 ? 0.7 : 0) +
-          (Math.hypot(x - 3, z + 28) < 16 ? 10 : 0),
-        z + hash(i, 96) * 3,
-      );
-      this.dummy.rotation.set(0, 0, 0);
-      this.dummy.scale.set(
-        4.6,
-        part === 2 ? 5.4 : part % 2 ? 3.25 : 1.65,
-        3.5 + hash(i, 8) * 3,
-      );
-      this.dummy.updateMatrix();
-      this.clouds.setMatrixAt(i, this.dummy.matrix);
+          (Math.hypot(x - 3, z + 28) < 16 ? 10 : 0);
+      sphere.center.set(x, y + 1, z);
+      sphere.radius = ridge ? 24 : 11;
+      if (!this.cloudView.intersectsSphere(sphere)) continue;
+      const size = ridge ? 2.1 * bank : 0.865 + 0.52 * hash(group, 20);
+      for (let j = 0; j < 5; j++) {
+        const i = group * 5 + j,
+          lobe = [-2, 2, -1, 1, 0][j];
+        const crown = lobe === 0 ? 1 : Math.abs(lobe) === 1 ? 0.56 : 0.14;
+        part.position.set(
+          x + lobe * 2.67 * size,
+          y + (ridge ? 0.5 : 1.49) * crown * size,
+          z + (hash(i, 96) - 0.5) * 1.55 * size,
+        );
+        part.scale.set(
+          (4.15 + crown * 0.95) * size,
+          (2.04 + 2.65 * crown + hash(i, 18) * 0.65) *
+            size *
+            (ridge ? 0.47 : 1),
+          (3.15 + 2.7 * crown) * size,
+        );
+        part.updateMatrix();
+        mesh.setMatrixAt(count++, part.matrix);
+      }
     }
-    // A lower bank of clouds drifts below high ridgelines. Reuse one draw call.
-    const bank = snow * THREE.MathUtils.smoothstep(p.y, 97, 111);
-    this.clouds.count = bank > 0.015 ? 180 : 60;
-    for (let i = 60; i < this.clouds.count; i++) {
-      const group = Math.floor(i / 5),
-        part = i % 5;
-      const wrap = (t) => (((t % 144) + 144) % 144) - 72;
-      const x = p.x + wrap(hash(group, 21) * 144 + this.elapsed * 0.21 - p.x);
-      const z = p.z + wrap(hash(group, 31) * 144 - p.z);
-      this.dummy.position.set(
-        x + (part - 2) * 5.8,
-        90 + hash(group, 11) * 6 + (part % 2),
-        z + hash(i, 44) * 4,
-      );
-      this.dummy.scale.set(
-        8 * bank,
-        (1 + hash(i, 22) * 2.2) * bank,
-        (8 + hash(i, 63) * 7) * bank,
-      );
-      this.dummy.updateMatrix();
-      this.clouds.setMatrixAt(i, this.dummy.matrix);
-    }
+    mesh.count = count;
+    mesh.visible = count > 0 && !this.dipped && (this.subsurface || 0) < 0.95;
     this.clouds.instanceMatrix.needsUpdate = true;
     this.water.userData.time.value = this.elapsed;
     const shadowMap = this.renderer.shadowMap;

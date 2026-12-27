@@ -1,5 +1,5 @@
 import { resizeLighting } from "./bloom.js";
-import { QUALITY } from "./performance.js";
+import { QUALITY, TOY } from "./performance.js";
 import { AdventureVisuals } from "./adventure-visuals.js";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -12,7 +12,7 @@ import { makeAtlas, atlasMaterial, patchAtlas, iconFactory } from "./atlas.js";
 
 export const qualityMethods = {
   resize() {
-    const r = this.quality === "low" ? 1 : this.quality === "high" ? 2 : 1.5;
+    const r = TOY[this.quality].dpr;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, r));
     this.renderer.setSize(innerWidth, innerHeight);
     resizeLighting(this);
@@ -22,8 +22,28 @@ export const qualityMethods = {
   },
   qualitySet(q) {
     this.quality = q;
+    const budget = TOY[q];
+    this.atlas.range.value = budget.relief;
+    if (this.clouds.geometry.parameters.widthSegments !== budget.clouds[0]) {
+      this.clouds.geometry.dispose();
+      this.clouds.geometry = new THREE.SphereGeometry(0.62, ...budget.clouds);
+    }
+    const aniso = Math.min(
+      budget.aniso,
+      this.renderer.capabilities.getMaxAnisotropy() || 1,
+    );
+    for (const map of [this.atlas.texture, this.atlas.relief]) {
+      if (map.anisotropy !== aniso) {
+        map.anisotropy = aniso;
+        map.minFilter =
+          aniso > 1
+            ? THREE.LinearMipmapLinearFilter
+            : THREE.NearestMipmapLinearFilter;
+        map.needsUpdate = true;
+      }
+    }
     this.renderer.shadowMap.enabled = q !== "low";
-    const size = q === "high" ? 2048 : 1536;
+    const size = budget.shadow || 1536;
     if (this.sun.shadow.mapSize.x !== size) {
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
