@@ -6,7 +6,8 @@
 
 **带上绒尾狐，在湖边盖间小屋。换台电脑也能接着盖。**
 
-<img src="docs/stack.svg" width="492" alt="Three.js · Web Worker · IndexedDB · 137 tests">
+<img src="docs/stack.svg" width="492" alt="Three.js · Web Worker · IndexedDB · 137 tests"><br>
+<sub>项目更新于 2026-12-27 19:55（北京时间）</sub>
 
 **[电脑试玩 ↗](https://soosdsgzc.github.io/qingye/?v=00232cc86f01)** · [工作流程](#工作流程) · [产品复盘](https://github.com/soosdsgzc/soosdsgzc/blob/main/projects/qingye.md)<br>
 [技术实现](#技术实现) · [快速开始](#快速开始) · [下载离线版](https://github.com/soosdsgzc/sunnyfield-blocks/releases/download/qingye-20261226/sunnyfield-20261226.html)
@@ -22,7 +23,7 @@
 [主菜单](docs/title.png) · [朝露原野](docs/explore.png) · [收起任务](docs/hud.png)<br>
 [潜水](docs/dive.png) · [保存与导出](docs/save.png) · [导入结果](docs/import.png)
 
-> [12 月 26 日发布版](https://github.com/soosdsgzc/sunnyfield-blocks/releases/tag/qingye-20261226) · 单人 3D 沙盒。支持电脑键盘和鼠标，可离线运行。手机版可以阅读介绍，游戏暂未适配触屏操作。
+> [12 月 26 日版](https://github.com/soosdsgzc/sunnyfield-blocks/releases/tag/qingye-20261226) · 单人 3D 沙盒。支持电脑键盘和鼠标，可离线运行。手机版可以阅读介绍，游戏暂未适配触屏操作。
 
 ## 工作流程
 
